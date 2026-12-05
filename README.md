@@ -1,46 +1,46 @@
 # VibeCoding
 
-Zestaw czterech lokalnych aplikacji webowych działających w pełni offline — bez zależności npm, zewnętrznych CDN-ów i trackerów.
+A collection of four local web applications that run completely offline — with zero npm dependencies, external CDNs, or trackers.
 
-## Aplikacje
+## Applications
 
-| Aplikacja | Ścieżka | Zawartość |
+| Application | Path | Highlights |
 | --- | --- | --- |
-| **GameHub** | `/games/` | 8 gier (1v1 / CPU): Tic-Tac-Toe, Pong, Connect 4, Snake, Battleship, Checkers, Air Hockey, Memo · pauza (`P`), losowa gra, profile, osiągnięcia, `PL / EN`. |
-| **Lottery Hub** | `/lottery/` | Koło Fortuny, Zakręć Butelką, Maszyna Loterii, Rzut Monetą · szablony, import/eksport JSON, historia, `PL / EN`. |
-| **Catch My CV** | `/fishing_cv/` | Interaktywne portfolio w formie gry wędkarskiej z wyławianym CV, dźwiękiem Web Audio API i `PL / EN`. |
-| **Date Invite** | `/date_invitation/` | Interaktywne zaproszenie z wyborem terminu, lokalnym konfetti, kopiowaniem planu i `PL / EN`. |
+| **GameHub** | `/games/` | 8 games (1v1 / CPU): Tic-Tac-Toe, Pong, Connect 4, Snake, Battleship, Checkers, Air Hockey, Memo · pause (`P`), random game, profiles, achievements, `PL / EN`. |
+| **Lottery Hub** | `/lottery/` | Wheel of Fortune, Spin the Bottle, Lottery Machine, Coin Flip · templates, JSON import/export, history, `PL / EN`. |
+| **Catch My CV** | `/fishing_cv/` | Interactive portfolio built as a fishing game with catchable CV items, Web Audio API sound effects, and `PL / EN`. |
+| **Date Invite** | `/date_invitation/` | Interactive invitation with date selection, local confetti, copyable plan summary, and `PL / EN`. |
 
-## Uruchomienie
+## Getting Started
 
-Wymagany wyłącznie **Node.js** (bez `npm install`):
+Requires only **Node.js** (no `npm install` needed):
 
 ```bash
 npm start
 ```
 
-Serwer uruchamia się lokalnie pod adresem `http://127.0.0.1:3000` (w razie zajętego portu automatycznie wybiera kolejny wolny).
+The server starts locally at `http://127.0.0.1:3000` (if the port is already in use, it automatically picks the next available one).
 
-## Bezpieczeństwo
+## Security
 
-- **0 zależności npm** – brak `node_modules`, wyłącznie czysty HTML, CSS, JavaScript i wbudowany moduł `http` z Node.js.
-- **100% offline** – każda strona wymusza `Content-Security-Policy` z `connect-src 'none'` i `Referrer-Policy: no-referrer`.
-- **Utwardzony serwer lokalny** (`scripts/dev.js`) – nasłuch tylko na `127.0.0.1`, ochrona przed Path Traversal, biała lista katalogów, blokada plików wewnętrznych, escapowanie błędów HTTP (ochrona przed XSS).
+- **Zero npm dependencies** – no `node_modules`; pure HTML, CSS, JavaScript, and the built-in Node.js `http` module.
+- **100% offline** – every page enforces a `Content-Security-Policy` with `connect-src 'none'` and `Referrer-Policy: no-referrer`.
+- **Hardened local server** (`scripts/dev.js`) – binds only to `127.0.0.1`, with path traversal protection, directory allowlisting, blocked internal files, and escaped HTTP error responses (XSS protection).
 
-## Struktura
+## Structure
 
 ```text
 VibeCoding/
-├── index.html          # Menu główne
-├── package.json        # Skrypt start / dev
-├── scripts/dev.js      # Lokalny serwer HTTP
+├── index.html          # Main hub menu
+├── package.json        # start / dev scripts
+├── scripts/dev.js      # Local HTTP server
 ├── games/              # GameHub
 ├── lottery/            # Lottery Hub
 ├── fishing_cv/         # Catch My CV
 ├── date_invitation/    # Date Invite
-└── LICENSE             # Licencja MIT
+└── LICENSE             # MIT License
 ```
 
-## Licencja
+## License
 
-Projekt udostępniany na licencji [MIT](./LICENSE).
+This project is licensed under the [MIT License](./LICENSE).
