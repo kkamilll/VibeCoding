@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VibeCoding</title>
+  <meta name="description" content="Lokalny portal aplikacji webowych.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; media-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%2318191d%22/><text x=%2250%25%22 y=%2254%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-size=%2252%22 fill=%22%23f3f4f6%22 font-family=%22sans-serif%22 font-weight=%22700%22>V</text></svg>">
+
+  <style>
+    :root {
+      --bg: #0d0f12;
+      --surface: #161920;
+      --surface-hover: #1c2029;
+      --well: #0f1116;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-hover: rgba(255, 255, 255, 0.18);
+      --text: #eceef2;
+      --text-muted: #98a0b0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, sans-serif;
+      background-color: var(--bg);
+      background-image: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(255, 255, 255, 0.045), transparent);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 20px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hub-wrap {
+      width: 100%;
+      max-width: 860px;
+      text-align: center;
+    }
+
+    header {
+      margin-bottom: 36px;
+    }
+
+    .brand-title {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--text);
+    }
+
+    .tiles-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .tile-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 18px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      text-decoration: none;
+      color: var(--text);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .tile-card:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
+      transform: translateY(-3px);
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .tile-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      background: var(--well);
+      border: 1px solid var(--border);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.18s ease, transform 0.18s ease, background-color 0.18s ease;
+    }
+
+    .tile-card:hover .tile-icon {
+      transform: scale(1.06);
+    }
+
+    .tile-icon svg {
+      width: 26px;
+      height: 26px;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .tile-games .tile-icon svg { stroke: #4f86f7; }
+    .tile-games:hover .tile-icon { border-color: rgba(79, 134, 247, 0.5); }
+
+    .tile-lottery .tile-icon svg { stroke: #e59524; }
+    .tile-lottery:hover .tile-icon { border-color: rgba(229, 149, 36, 0.5); }
+
+    .tile-fishing .tile-icon svg { stroke: #2bb5a0; }
+    .tile-fishing:hover .tile-icon { border-color: rgba(43, 181, 160, 0.5); }
+
+    .tile-date .tile-icon svg { stroke: #e05a7a; }
+    .tile-date:hover .tile-icon { border-color: rgba(224, 90, 122, 0.5); }
+
+    .tile-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .tile-meta {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 720px) {
+      .tiles-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+      }
+      .tile-card {
+        padding: 24px 14px 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="hub-wrap">
+    <header>
+      <h1 class="brand-title">VibeCoding</h1>
+    </header>
+
+    <main class="tiles-grid">
+      <a href="./games/" class="tile-card tile-games">
+        <div class="tile-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <rect x="2" y="6" width="20" height="12" rx="4"/>
+            <path d="M6 12h4M8 10v4"/>
+            <circle cx="15.5" cy="11" r="0.8" fill="#4f86f7"/>
+            <circle cx="17.5" cy="13" r="0.8" fill="#4f86f7"/>
+          </svg>
+        </div>
+        <h2 class="tile-title">GameHub</h2>
+        <span class="tile-meta">8 gier</span>
+      </a>
+
+      <a href="./lottery/" class="tile-card tile-lottery">
+        <div class="tile-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="12" cy="12" r="2.2"/>
+            <path d="M12 3v6.8M12 14.2V21M3 12h6.8M14.2 12H21M5.6 5.6l4.8 4.8M13.6 13.6l4.8 4.8M18.4 5.6l-4.8 4.8M10.4 13.6l-4.8 4.8"/>
+          </svg>
+        </div>
+        <h2 class="tile-title">Lottery Hub</h2>
+        <span class="tile-meta">4 tryby</span>
+      </a>
+
+      <a href="./fishing_cv/" class="tile-card tile-fishing">
+        <div class="tile-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M6.5 12c2.5-4 7.5-4 11 0-3.5 4-8.5 4-11 0Z"/>
+            <path d="M17.5 12l3.5-3v6l-3.5-3Z"/>
+            <circle cx="9.5" cy="11.5" r="0.7" fill="#2bb5a0"/>
+          </svg>
+        </div>
+        <h2 class="tile-title">Catch My CV</h2>
+        <span class="tile-meta">CV</span>
+      </a>
+
+      <a href="./date_invitation/" class="tile-card tile-date">
+        <div class="tile-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 20s-7-4.5-9-9a5.2 5.2 0 0 1 9-3.4A5.2 5.2 0 0 1 21 11c-2 4.5-9 9-9 9Z"/>
+          </svg>
+        </div>
+        <h2 class="tile-title">Date Invite</h2>
+        <span class="tile-meta">Planer</span>
+      </a>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "vibecoding-hub",
+  "version": "1.0.0",
+  "description": "VibeCoding – Local & Offline Interactive Web Apps Hub (zero dependencies)",
+  "main": "index.html",
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "start": "node scripts/dev.js"
+  },
+  "keywords": [
+    "vibecoding",
+    "local",
+    "offline",
+    "games",
+    "lottery",
+    "portfolio",
+    "interactive"
+  ],
+  "author": "kkamilll",
+  "license": "MIT"
+}

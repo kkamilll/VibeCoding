@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="page-title">I have a question for you... ✨</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; media-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta name="referrer" content="no-referrer">
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Unified Top Bar -->
+    <header class="app-topbar">
+        <div class="topbar-left">
+            <a href="../" class="topbar-btn" title="Back to VibeCoding Hub">← Hub</a>
+            <span class="topbar-title">Date Invite</span>
+        </div>
+        <button id="lang-toggle" class="topbar-btn" title="Switch Language">
+            <span id="lang-code">EN</span>
+        </button>
+    </header>
+
+    <!-- Floating Hearts Background Container (kept for script compatibility, hidden for clean studio look) -->
+    <div class="hearts-container" id="hearts-container"></div>
+    
+    <main class="app-container">
+        
+        <!-- SECTION 1: INTRO -->
+        <section id="intro-screen" class="screen active">
+            <div class="card glass">
+                <h1 class="romantic-title" data-en="Hey..." data-pl="Hejka...">Hey...</h1>
+                <p class="subtitle" data-en="I have a quick question for you." data-pl="Mam do Ciebie jedno krótkie pytanie.">I have a quick question for you.</p>
+                
+                <div class="illustration-container">
+                    <img src="assets/love_illustration.png" alt="Date illustration" class="love-img">
+                </div>
+                
+                <button id="start-btn" class="btn btn-primary btn-glow">
+                    <span data-en="Open" data-pl="Otwórz">Open</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- SECTION 2: THE INVITATION -->
+        <section id="invite-screen" class="screen">
+            <div class="card glass">
+                <h2 class="romantic-title" data-en="Will you go on a date with me?" data-pl="Czy wyjdziesz ze mną na randkę?">Will you go on a date with me?</h2>
+                <p class="subtitle" data-en="Good food, good coffee, and great company." data-pl="Dobre jedzenie, dobra kawa i świetne towarzystwo.">Good food, good coffee, and great company.</p>
+                
+                <div class="button-group">
+                    <button id="yes-btn" class="btn btn-success btn-lg" data-en="YES" data-pl="TAK">
+                        YES
+                    </button>
+                    <button id="no-btn" class="btn btn-danger btn-lg" data-en="NO" data-pl="NIE">
+                        NO
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: PLANNING THE DATE -->
+        <section id="plan-screen" class="screen">
+            <div class="card glass">
+                <div class="celebration-header">
+                    <h2 class="romantic-title" data-en="Plan the date" data-pl="Zaplanuj spotkanie">Plan the date</h2>
+                    <p class="subtitle" data-en="Pick what, when, and what time works best." data-pl="Wybierz miejsce, dzień i godzinę.">Pick what, when, and what time works best.</p>
+                </div>
+                
+                <form id="date-planner-form" onsubmit="event.preventDefault();">
+                    <!-- Step 1: Where -->
+                    <div class="form-section">
+                        <h3><span class="step-num">1</span><span data-en="Where are we going? 📍" data-pl="Gdzie idziemy? 📍">Where are we going? 📍</span></h3>
+                        <div class="options-grid">
+                            <label class="option-card">
+                                <input type="radio" name="activity" value="coffee" checked>
+                                <div class="option-card-content">
+                                    <span style="font-size:1.5rem">☕</span>
+                                    <span data-en="Coffee and sweets" data-pl="Kawa i coś słodkiego">Coffee and sweets</span>
+                                </div>
+                            </label>
+                            
+                            <label class="option-card">
+                                <input type="radio" name="activity" value="dinner">
+                                <div class="option-card-content">
+                                    <span style="font-size:1.5rem">🍕</span>
+                                    <span data-en="Delicious dinner" data-pl="Pyszna kolacja">Delicious dinner</span>
+                                </div>
+                            </label>
+                            
+                            <label class="option-card">
+                                <input type="radio" name="activity" value="walk">
+                                <div class="option-card-content">
+                                    <span style="font-size:1.5rem">🍦</span>
+                                    <span data-en="Walk and ice cream" data-pl="Spacer i lody">Walk and ice cream</span>
+                                </div>
+                            </label>
+                            
+                            <label class="option-card">
+                                <input type="radio" name="activity" value="surprise">
+                                <div class="option-card-content">
+                                    <span style="font-size:1.5rem">🎁</span>
+                                    <span data-en="Surprise!" data-pl="Niespodzianka!">Surprise!</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <!-- Step 2: When -->
+                    <div class="form-section">
+                        <h3><span class="step-num">2</span><span data-en="Choose the date 📅" data-pl="Wybierz termin 📅">Choose the date 📅</span></h3>
+                        <div class="options-grid days-grid">
+                            <label class="option-card day-card">
+                                <input type="radio" name="day" value="friday" checked>
+                                <div class="option-card-content">
+                                    <span data-en="Friday" data-pl="Piątek">Friday</span>
+                                </div>
+                            </label>
+                            
+                            <label class="option-card day-card">
+                                <input type="radio" name="day" value="saturday">
+                                <div class="option-card-content">
+                                    <span data-en="Saturday" data-pl="Sobota">Saturday</span>
+                                </div>
+                            </label>
+                            
+                            <label class="option-card day-card">
+                                <input type="radio" name="day" value="sunday">
+                                <div class="option-card-content">
+                                    <span data-en="Sunday" data-pl="Niedziela">Sunday</span>
+                                </div>
+                            </label>
+                            
+                            <label class="option-card day-card" id="custom-day-label">
+                                <input type="radio" name="day" value="custom" id="custom-day-radio">
+                                <div class="option-card-content">
+                                    <span data-en="Other day" data-pl="Inny dzień">Other day</span>
+                                </div>
+                            </label>
+                        </div>
+                        
+                        <!-- Custom Date Input (hidden by default) -->
+                        <div class="custom-date-container" id="custom-date-container">
+                            <input type="date" id="custom-date-input" class="form-input">
+                        </div>
+                    </div>
+                    
+                    <!-- Step 3: Time -->
+                    <div class="form-section">
+                        <h3><span class="step-num">3</span><span data-en="At what time? ⏰" data-pl="O której godzinie? ⏰">At what time? ⏰</span></h3>
+                        <div class="time-picker-container">
+                            <div class="time-presets">
+                                <button type="button" class="time-preset-btn active" data-time="16:00">16:00</button>
+                                <button type="button" class="time-preset-btn" data-time="18:00">18:00</button>
+                                <button type="button" class="time-preset-btn" data-time="20:00">20:00</button>
+                                <button type="button" class="time-preset-btn" data-time="custom" data-en="Other" data-pl="Inna">Other</button>
+                            </div>
+                            <div class="custom-time-container" id="custom-time-container">
+                                <input type="time" id="custom-time-input" class="form-input" value="18:00">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button id="submit-plan-btn" class="btn btn-primary btn-glow btn-block">
+                        <span data-en="Confirm the plan! 💌" data-pl="Potwierdzam plan! 💌">Confirm the plan! 💌</span>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- SECTION 4: FINAL CONFIRMATION -->
+        <section id="final-screen" class="screen">
+            <div class="card glass">
+                <h2 class="romantic-title" data-en="It's a date" data-pl="Jesteśmy umówieni">It's a date</h2>
+                
+                <div class="summary-box">
+                    <p id="summary-text">...</p>
+                </div>
+                
+                <button id="copy-plan-btn" class="btn btn-whatsapp btn-block">
+                    <span data-en="Copy plan" data-pl="Skopiuj plan">Copy plan</span>
+                </button>
+                
+                <button id="send-sms-btn" class="btn btn-sms btn-block">
+                    <span data-en="Send by SMS" data-pl="Wyślij SMS">Send by SMS</span>
+                </button>
+                
+                <button id="restart-btn" class="btn btn-link" data-en="Change plan" data-pl="Zmień plan">
+                    Change plan
+                </button>
+            </div>
+        </section>
+        
+    </main>
+
+    <!-- Local Confetti Canvas -->
+    <canvas id="local-confetti-canvas" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999;"></canvas>
+    <!-- Custom JS -->
+    <script src="script.js"></script>
+</body>
+</html>

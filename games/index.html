@@ -1,0 +1,892 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GameHub | 8 Games for 2 Players</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; media-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="stylesheet" href="./style.css" />
+    <meta
+      name="description"
+      content="8 browser games for 2 players on one computer – Tic-Tac-Toe, Pong, Connect 4, Snake, Battleship, Checkers, Air Hockey, Memo. 100% local and offline!"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎮</text></svg>"
+    />
+  </head>
+  <body>
+    <div id="confetti-container"></div>
+
+    <!-- MENU -->
+    <div id="menu-screen" class="screen active">
+      <!-- TOP HEADER BAR -->
+      <div class="main-header-bar">
+        <!-- LEFT: HUB LINK, PROFILES & TOURNAMENT SCORE -->
+        <div class="header-group header-group-left">
+          <a href="../" class="header-action-btn" title="Back to VibeCoding Hub" style="text-decoration:none;">
+            ← Hub
+          </a>
+          <div class="player-profile-pill" onclick="openProfileModal(1)" title="Edit Player 1 Profile">
+            <span class="avatar-badge" id="p1-avatar-display">👾</span>
+            <span class="player-name" id="p1-name-display">Player 1</span>
+          </div>
+          <div class="versus-badge">vs</div>
+          <div class="player-profile-pill" onclick="openProfileModal(2)" title="Edit Player 2 Profile">
+            <span class="avatar-badge" id="p2-avatar-display">🤖</span>
+            <span class="player-name" id="p2-name-display">Player 2 / CPU</span>
+          </div>
+          <div class="tournament-score-capsule">
+            <span class="capsule-scores">
+              <span id="global-s1">0</span> <span class="score-colon">:</span> <span id="global-s2">0</span>
+            </span>
+            <button class="reset-score-btn" onclick="resetGlobalScores()" title="Reset Tournament Scores">↺</button>
+          </div>
+        </div>
+
+        <!-- RIGHT: CPU TOGGLE, DIFFICULTY, SOUND, TROPHIES, LANG -->
+        <div class="header-group header-group-right">
+          <label class="toggle-mode-pill" title="Toggle CPU Opponent">
+            <input type="checkbox" id="ai-toggle" onchange="toggleAI()" />
+            <span class="toggle-slider-pill"></span>
+            <span class="toggle-label-pill" data-i18n="vsCpu">vs CPU</span>
+          </label>
+
+          <div class="custom-diff-picker" title="CPU Difficulty Level">
+            <button class="diff-btn" data-diff="easy" data-i18n="diffEasy" onclick="setDifficulty('easy')">Easy</button>
+            <button class="diff-btn active" data-diff="medium" data-i18n="diffMedium" onclick="setDifficulty('medium')">Medium</button>
+            <button class="diff-btn" data-diff="hard" data-i18n="diffHard" onclick="setDifficulty('hard')">Master</button>
+          </div>
+
+          <button class="header-action-btn sound-toggle" onclick="toggleSound()" title="Sound">
+            🔊
+          </button>
+
+          <button class="header-action-btn" onclick="showAchievementsModal()" title="Achievements">
+            🏆 <span id="achievements-badge-count">0/8</span>
+          </button>
+
+          <button class="header-action-btn" id="games-lang-toggle" onclick="toggleGameLang()" title="Switch Language / Zmień język">
+            EN
+          </button>
+        </div>
+      </div>
+
+      <header class="hero">
+        <div class="hero-copy">
+          <h1>GameHub</h1>
+        </div>
+        <div class="hero-actions">
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <input
+              type="search"
+              id="game-search-input"
+              placeholder="Filter games..."
+              aria-label="Filter games"
+              oninput="filterGames(this.value)"
+            />
+          </div>
+          <button class="header-action-btn" id="random-game-btn" onclick="launchRandomGame()" data-i18n="randomGame">
+            🎲 Random
+          </button>
+        </div>
+      </header>
+
+      <div class="game-grid">
+        <!-- 1. TIC-TAC-TOE -->
+        <div class="game-card" onclick="launchGame('tictactoe')" id="card-tictactoe">
+          <div class="card-top">
+            <div class="card-header-title">Tic-Tac-Toe</div>
+            <span class="card-tag">Classic</span>
+          </div>
+          <div class="preview-box">
+            <svg class="preview-svg" viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+              <line x1="60" y1="15" x2="60" y2="95" stroke="#323642" stroke-width="3" stroke-linecap="round"/>
+              <line x1="100" y1="15" x2="100" y2="95" stroke="#323642" stroke-width="3" stroke-linecap="round"/>
+              <line x1="25" y1="42" x2="135" y2="42" stroke="#323642" stroke-width="3" stroke-linecap="round"/>
+              <line x1="25" y1="68" x2="135" y2="68" stroke="#323642" stroke-width="3" stroke-linecap="round"/>
+              <line x1="34" y1="20" x2="50" y2="36" stroke="#4f86f7" stroke-width="4" stroke-linecap="round"/>
+              <line x1="50" y1="20" x2="34" y2="36" stroke="#4f86f7" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="80" cy="55" r="9" stroke="#e55934" stroke-width="4" fill="none"/>
+              <line x1="110" y1="74" x2="126" y2="90" stroke="#4f86f7" stroke-width="4" stroke-linecap="round"/>
+              <line x1="126" y1="74" x2="110" y2="90" stroke="#4f86f7" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="80" cy="28" r="9" stroke="#e55934" stroke-width="4" fill="none"/>
+            </svg>
+          </div>
+          <div class="card-footer-info">
+            <span class="card-meta">1v1 · CPU</span>
+            <button class="pill-play-btn" data-i18n="playBtn">Play →</button>
+          </div>
+        </div>
+
+        <!-- 2. PONG -->
+        <div class="game-card" onclick="launchGame('pong')" id="card-pong">
+          <div class="card-top">
+            <div class="card-header-title">Pong</div>
+            <span class="card-tag">Arcade</span>
+          </div>
+          <div class="preview-box">
+            <svg class="preview-svg" viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+              <rect x="12" y="10" width="136" height="90" rx="6" fill="#101115" stroke="#2d313d" stroke-width="2"/>
+              <line x1="80" y1="14" x2="80" y2="96" stroke="#2d313d" stroke-width="2" stroke-dasharray="5,5"/>
+              <circle cx="56" cy="48" r="3" fill="rgba(243,244,246,0.2)"/>
+              <circle cx="65" cy="44" r="4" fill="rgba(243,244,246,0.45)"/>
+              <circle cx="75" cy="40" r="5" fill="#f3f4f6"/>
+              <rect x="22" y="28" width="6" height="34" rx="3" fill="#4f86f7"/>
+              <rect x="132" y="48" width="6" height="34" rx="3" fill="#e59524"/>
+            </svg>
+          </div>
+          <div class="card-footer-info">
+            <span class="card-meta">1v1 · CPU</span>
+            <button class="pill-play-btn" data-i18n="playBtn">Play →</button>
+          </div>
+        </div>
+
+        <!-- 3. CONNECT 4 -->
+        <div class="game-card" onclick="launchGame('connect4')" id="card-connect4">
+          <div class="card-top">
+            <div class="card-header-title">Connect 4</div>
+            <span class="card-tag">Strategy</span>
+          </div>
+          <div class="preview-box">
+            <svg class="preview-svg" viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+              <rect x="18" y="12" width="124" height="86" rx="8" fill="#181b24" stroke="#2d313d" stroke-width="2"/>
+              <circle cx="38" cy="32" r="8" fill="#111214"/>
+              <circle cx="66" cy="32" r="8" fill="#111214"/>
+              <circle cx="94" cy="32" r="8" fill="#4f86f7"/>
+              <circle cx="122" cy="32" r="8" fill="#111214"/>
+              <circle cx="38" cy="55" r="8" fill="#e55934"/>
+              <circle cx="66" cy="55" r="8" fill="#4f86f7"/>
+              <circle cx="94" cy="55" r="8" fill="#e55934"/>
+              <circle cx="122" cy="55" r="8" fill="#111214"/>
+              <circle cx="38" cy="78" r="8" fill="#e55934"/>
+              <circle cx="66" cy="78" r="8" fill="#e55934"/>
+              <circle cx="94" cy="78" r="8" fill="#e55934"/>
+              <circle cx="122" cy="78" r="8" fill="#4f86f7"/>
+            </svg>
+          </div>
+          <div class="card-footer-info">
+            <span class="card-meta">1v1 · CPU</span>
+            <button class="pill-play-btn" data-i18n="playBtn">Play →</button>
+          </div>
+        </div>
+
+        <!-- 4. SNAKE -->
+        <div class="game-card" onclick="launchGame('snake')" id="card-snake">
+          <div class="card-top">
+            <div class="card-header-title">Snake Arena</div>
+            <span class="card-tag">Arcade</span>
+          </div>
+          <div class="preview-box">
+            <svg class="preview-svg" viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+              <rect x="12" y="10" width="136" height="90" rx="6" fill="#101115" stroke="#2d313d" stroke-width="2"/>
+              <path d="M 28 78 L 92 78 L 92 48 L 54 48 L 54 28 L 106 28" stroke="#2ea043" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+              <circle cx="108" cy="28" r="5" fill="#4ade80"/>
+              <circle cx="128" cy="28" r="5" fill="#e55934"/>
+              <circle cx="124" cy="74" r="4" fill="#e59524"/>
+            </svg>
+          </div>
+          <div class="card-footer-info">
+            <span class="card-meta">1v1 · CPU</span>
+            <button class="pill-play-btn" data-i18n="playBtn">Play →</button>
+          </div>
+        </div>
+
+        <!-- 5. BATTLESHIP -->
+        <div class="game-card" onclick="launchGame('battleship')" id="card-battleship">
+          <div class="card-top">
+            <div class="card-header-title">Battleship</div>
+            <span class="card-tag">Tactical</span>
+          </div>
+          <div class="preview-box">
+            <svg class="preview-svg" viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+              <rect x="14" y="10" width="132" height="90" rx="6" fill="#10131b" stroke="#2d313d" stroke-width="2"/>
+              <line x1="14" y1="40" x2="146" y2="40" stroke="#1e2433" stroke-width="1"/>
+              <line x1="14" y1="70" x2="146" y2="70" stroke="#1e2433" stroke-width="1"/>
+              <line x1="58" y1="10" x2="58" y2="100" stroke="#1e2433" stroke-width="1"/>
+              <line x1="102" y1="10" x2="102" y2="100" stroke="#1e2433" stroke-width="1"/>
+              <rect x="24" y="21" width="52" height="11" rx="5" fill="#4f86f7"/>
+              <rect x="28" y="79" width="38" height="11" rx="5" fill="#6b7280"/>
+              <circle cx="116" cy="55" r="18" stroke="#e55934" stroke-width="1.5" fill="none"/>
+              <line x1="116" y1="32" x2="116" y2="78" stroke="#e55934" stroke-width="1.2"/>
+              <line x1="93" y1="55" x2="139" y2="55" stroke="#e55934" stroke-width="1.2"/>
+            </svg>
+          </div>
+          <div class="card-footer-info">
+            <span class="card-meta">1v1 · CPU</span>
+            <button class="pill-play-btn" data-i18n="playBtn">Play →</button>
+          </div>
+        </div>
+
+        <!-- 6. CHECKERS -->
+        <div class="game-card" onclick="launchGame('checkers')" id="card-checkers">
+          <div class="card-top">
+            <div class="card-header-title">Checkers</div>
+            <span class="card-tag">Classic</span>
+          </div>
+          <div class="preview-box">
+            <svg class="preview-svg" viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+              <rect x="35" y="10" width="90" height="90" rx="6" fill="#181a20" stroke="#2d313d" stroke-width="2"/>
+              <rect x="35" y="10" width="22.5" height="22.5" fill="#252833"/>
+              <rect x="80" y="10" width="22.5" height="22.5" fill="#252833"/>
+              <rect x="57.5" y="32.5" width="22.5" height="22.5" fill="#252833"/>
+              <rect x="102.5" y="32.5" width="22.5" height="22.5" fill="#252833"/>
+              <rect x="35" y="55" width="22.5" height="22.5" fill="#252833"/>
+              <rect x="80" y="55" width="22.5" height="22.5" fill="#252833"/>
+              <rect x="57.5" y="77.5" width="22.5" height="22.5" fill="#252833"/>
+              <rect x="102.5" y="77.5" width="22.5" height="22.5" fill="#252833"/>
+              <circle cx="46.25" cy="21.25" r="7.5" fill="#e55934" stroke="#f3f4f6" stroke-width="1.2"/>
+              <circle cx="91.25" cy="21.25" r="7.5" fill="#e55934" stroke="#f3f4f6" stroke-width="1.2"/>
+              <circle cx="68.75" cy="88.75" r="7.5" fill="#e59524" stroke="#f3f4f6" stroke-width="1.2"/>
+              <circle cx="46.25" cy="66.25" r="7.5" fill="#e59524" stroke="#f3f4f6" stroke-width="1.2"/>
+            </svg>
+          </div>
+          <div class="card-footer-info">
+            <span class="card-meta">1v1 · CPU</span>
+            <button class="pill-play-btn" data-i18n="playBtn">Play →</button>
+          </div>
+        </div>
+
+        <!-- 7. AIR HOCKEY -->
+        <div class="game-card" onclick="launchGame('airhockey')" id="card-airhockey">
+          <div class="card-top">
+            <div class="card-header-title">Air Hockey</div>
+            <span class="card-tag">Fast</span>
+          </div>
+          <div class="preview-box">
+            <svg class="preview-svg" viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+              <rect x="12" y="10" width="136" height="90" rx="10" fill="#101115" stroke="#2d313d" stroke-width="2"/>
+              <line x1="80" y1="10" x2="80" y2="100" stroke="#2d313d" stroke-width="2"/>
+              <circle cx="80" cy="55" r="20" stroke="#2d313d" stroke-width="2" fill="none"/>
+              <circle cx="38" cy="55" r="10" fill="#4f86f7" stroke="#f3f4f6" stroke-width="1.5"/>
+              <circle cx="122" cy="55" r="10" fill="#e55934" stroke="#f3f4f6" stroke-width="1.5"/>
+              <circle cx="94" cy="42" r="5" fill="#f3f4f6"/>
+            </svg>
+          </div>
+          <div class="card-footer-info">
+            <span class="card-meta">1v1 · CPU</span>
+            <button class="pill-play-btn" data-i18n="playBtn">Play →</button>
+          </div>
+        </div>
+
+        <!-- 8. MEMO -->
+        <div class="game-card" onclick="launchGame('memo')" id="card-memo">
+          <div class="card-top">
+            <div class="card-header-title">Memo</div>
+            <span class="card-tag">Memory</span>
+          </div>
+          <div class="preview-box">
+            <svg class="preview-svg" viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+              <rect x="24" y="14" width="48" height="36" rx="6" fill="#1c1f29" stroke="#363b4a" stroke-width="1.5"/>
+              <circle cx="48" cy="32" r="8" fill="#e59524"/>
+              <rect x="88" y="14" width="48" height="36" rx="6" fill="#1c1f29" stroke="#363b4a" stroke-width="1.5"/>
+              <circle cx="112" cy="32" r="8" fill="#e59524"/>
+              <rect x="24" y="60" width="48" height="36" rx="6" fill="#14161d" stroke="#2a2d36" stroke-width="1.5"/>
+              <rect x="88" y="60" width="48" height="36" rx="6" fill="#1c1f29" stroke="#363b4a" stroke-width="1.5"/>
+              <rect x="104" y="70" width="16" height="16" rx="3" fill="#4f86f7"/>
+            </svg>
+          </div>
+          <div class="card-footer-info">
+            <span class="card-meta">1v1 · CPU</span>
+            <button class="pill-play-btn" data-i18n="playBtn">Play →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TIC-TAC-TOE -->
+    <div id="tictactoe-screen" class="screen game-screen">
+      <div class="game-header">
+        <button class="back-btn" onclick="goBack()">← Menu</button>
+        <h2 class="game-title">⭕ Tic-Tac-Toe</h2>
+        <div class="header-right">
+          <button
+            class="header-btn"
+            onclick="restartCurrentGame()"
+            title="New Game"
+          >
+            🔄
+          </button>
+          <button class="header-btn" onclick="showRules()" title="Rules">
+            ℹ️
+          </button>
+          <button
+            class="header-btn sound-toggle"
+            onclick="toggleSound()"
+            title="Sound"
+          >
+            🔊
+          </button>
+        </div>
+      </div>
+      <div class="players-bar">
+        <div class="player-indicator" id="ttt-p1">Player 1 (X)</div>
+        <div class="vs-divider">VS</div>
+        <div class="player-indicator" id="ttt-p2">Player 2 (O)</div>
+      </div>
+      <div id="ttt-status" class="status-msg">Player 1's Turn (X)</div>
+      <div id="ttt-board" class="ttt-board"></div>
+      <div class="score-panel">
+        <span>Player 1: <b id="ttt-s1">0</b></span>
+        <span>Draws: <b id="ttt-sd">0</b></span>
+        <span>Player 2: <b id="ttt-s2">0</b></span>
+      </div>
+    </div>
+
+    <!-- PONG -->
+    <div id="pong-screen" class="screen game-screen">
+      <div class="game-header">
+        <button class="back-btn" onclick="goBack()">← Menu</button>
+        <h2 class="game-title">🏓 Pong</h2>
+        <div class="header-right">
+          <button
+            class="header-btn"
+            onclick="togglePause()"
+            title="Pause (P)"
+          >
+            ⏸
+          </button>
+          <button
+            class="header-btn"
+            onclick="restartCurrentGame()"
+            title="New Game"
+          >
+            🔄
+          </button>
+          <button class="header-btn" onclick="showRules()" title="Rules">
+            ℹ️
+          </button>
+          <button
+            class="header-btn sound-toggle"
+            onclick="toggleSound()"
+            title="Sound"
+          >
+            🔊
+          </button>
+        </div>
+      </div>
+      <div class="score-panel pong-score">
+        <span>🟦 Player 1: <b id="pong-s1">0</b></span>
+        <span>🟥 Player 2: <b id="pong-s2">0</b></span>
+      </div>
+      <div class="pong-wrapper">
+        <canvas id="pong-canvas" width="800" height="450"></canvas>
+        <div id="pong-overlay" class="pong-overlay" onclick="pongStart()">
+          <div class="overlay-box" onclick="event.stopPropagation(); pongStart();">
+            <p id="pong-overlay-msg">Ready for Pong?</p>
+            <button id="pong-overlay-btn" class="btn-reset overlay-btn-pulse" onclick="pongStart()">▶ Continue (Space)</button>
+          </div>
+        </div>
+        <div id="mobile-pong-zones" class="mobile-touch-zones">
+          <div class="touch-zone" id="pong-zone-1">P1 Touch</div>
+          <div class="touch-zone" id="pong-zone-2">P2 Touch</div>
+        </div>
+      </div>
+      <div class="controls-hint">
+        <span>🟦 Player 1: <kbd>W</kbd> / <kbd>S</kbd></span>
+        <span>⚡ Catch power-ups!</span>
+        <span>🟥 Player 2: <kbd>↑</kbd> / <kbd>↓</kbd></span>
+      </div>
+    </div>
+
+    <!-- CONNECT 4 -->
+    <div id="connect4-screen" class="screen game-screen">
+      <div class="game-header">
+        <button class="back-btn" onclick="goBack()">← Menu</button>
+        <h2 class="game-title">🔴 Connect 4</h2>
+        <div class="header-right">
+          <button
+            class="header-btn"
+            onclick="restartCurrentGame()"
+            title="New Game"
+          >
+            🔄
+          </button>
+          <button class="header-btn" onclick="showRules()" title="Rules">
+            ℹ️
+          </button>
+          <button
+            class="header-btn sound-toggle"
+            onclick="toggleSound()"
+            title="Sound"
+          >
+            🔊
+          </button>
+        </div>
+      </div>
+      <div class="players-bar">
+        <div class="player-indicator c4-p1" id="c4-p1i">Player 1 🔴</div>
+        <div class="vs-divider">VS</div>
+        <div class="player-indicator c4-p2" id="c4-p2i">Player 2 🔵</div>
+      </div>
+      <div id="c4-status" class="status-msg">Player 1's Turn 🔴</div>
+      <div id="c4-board-wrapper">
+        <div id="c4-col-btns" class="c4-col-btns"></div>
+        <div id="c4-board" class="c4-board"></div>
+      </div>
+      <div class="score-panel">
+        <span>Player 1: <b id="c4-s1">0</b></span>
+        <span>Player 2: <b id="c4-s2">0</b></span>
+      </div>
+    </div>
+
+    <!-- SNAKE -->
+    <div id="snake-screen" class="screen game-screen">
+      <div class="game-header">
+        <button class="back-btn" onclick="goBack()">← Menu</button>
+        <h2 class="game-title">🐍 Snake</h2>
+        <div class="header-right">
+          <button
+            class="header-btn"
+            onclick="togglePause()"
+            title="Pause (P)"
+          >
+            ⏸
+          </button>
+          <button
+            class="header-btn"
+            onclick="restartCurrentGame()"
+            title="New Game"
+          >
+            🔄
+          </button>
+          <button class="header-btn" onclick="showRules()" title="Rules">
+            ℹ️
+          </button>
+          <button
+            class="header-btn sound-toggle"
+            onclick="toggleSound()"
+            title="Sound"
+          >
+            🔊
+          </button>
+        </div>
+      </div>
+      <div class="score-panel snake-score">
+        <span>🟢 Player 1: <b id="snake-s1">0</b></span>
+        <span>🟣 Player 2: <b id="snake-s2">0</b></span>
+      </div>
+      <div class="pong-wrapper">
+        <canvas id="snake-canvas" width="600" height="600"></canvas>
+        <div id="snake-overlay" class="pong-overlay" onclick="snakeStart()">
+          <div class="overlay-box" onclick="event.stopPropagation(); snakeStart();">
+            <p id="snake-overlay-msg">2-Player Snake Arena!</p>
+            <button id="snake-overlay-btn" class="btn-reset overlay-btn-pulse" onclick="snakeStart()">▶ Continue (Space)</button>
+          </div>
+        </div>
+      </div>
+      <div class="controls-bar">
+        <button class="btn-reset secondary small" id="snake-walls-btn" onclick="toggleSnakeWalls()">Walls: Solid</button>
+      </div>
+      <div class="controls-hint">
+        <span>🟢 Player 1: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+        <span>🍎+1 ⭐+3 ⚡Boost 🛡Shield · <kbd>P</kbd> Pause</span>
+        <span>🟣 Player 2: <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span>
+      </div>
+      <div id="mobile-controls-snake" class="mobile-controls">
+        <div class="dpad dpad-left">
+          <button
+            class="dbtn up"
+            onpointerdown="triggerKey('w')"
+            onpointerup="releaseKey('w')"
+          >
+            ▲
+          </button>
+          <button
+            class="dbtn left"
+            onpointerdown="triggerKey('a')"
+            onpointerup="releaseKey('a')"
+          >
+            ◀
+          </button>
+          <button
+            class="dbtn right"
+            onpointerdown="triggerKey('d')"
+            onpointerup="releaseKey('d')"
+          >
+            ▶
+          </button>
+          <button
+            class="dbtn down"
+            onpointerdown="triggerKey('s')"
+            onpointerup="releaseKey('s')"
+          >
+            ▼
+          </button>
+        </div>
+        <div class="dpad dpad-right">
+          <button
+            class="dbtn up"
+            onpointerdown="triggerKey('ArrowUp')"
+            onpointerup="releaseKey('ArrowUp')"
+          >
+            ▲
+          </button>
+          <button
+            class="dbtn left"
+            onpointerdown="triggerKey('ArrowLeft')"
+            onpointerup="releaseKey('ArrowLeft')"
+          >
+            ◀
+          </button>
+          <button
+            class="dbtn right"
+            onpointerdown="triggerKey('ArrowRight')"
+            onpointerup="releaseKey('ArrowRight')"
+          >
+            ▶
+          </button>
+          <button
+            class="dbtn down"
+            onpointerdown="triggerKey('ArrowDown')"
+            onpointerup="releaseKey('ArrowDown')"
+          >
+            ▼
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- BATTLESHIP -->
+    <div id="battleship-screen" class="screen game-screen">
+      <div class="game-header">
+        <button class="back-btn" onclick="goBack()">← Menu</button>
+        <h2 class="game-title">⚓ Battleship</h2>
+        <div class="header-right">
+          <button
+            class="header-btn"
+            onclick="restartCurrentGame()"
+            title="New Game"
+          >
+            🔄
+          </button>
+          <button class="header-btn" onclick="showRules()" title="Rules">
+            ℹ️
+          </button>
+          <button
+            class="header-btn sound-toggle"
+            onclick="toggleSound()"
+            title="Sound"
+          >
+            🔊
+          </button>
+        </div>
+      </div>
+      <div id="bs-phase-msg" class="status-msg">
+        Player 1 – Deploy your fleet
+      </div>
+      <div id="bs-container">
+        <div class="bs-side" id="bs-left">
+          <h3 id="bs-left-title">Your Board (Player 1)</h3>
+          <div id="bs-my-board" class="bs-grid"></div>
+          <div id="bs-ship-selector" class="ship-selector"></div>
+          <div class="bs-controls">
+            <button
+              id="bs-rotate-btn"
+              class="btn-reset small"
+              onclick="bsToggleRotate()"
+            >
+              ↔ Horizontal
+            </button>
+            <button
+              id="bs-auto-btn"
+              class="btn-reset small"
+              onclick="bsAutoPlace()"
+            >
+              🎲 Random
+            </button>
+            <button
+              id="bs-clear-btn"
+              class="btn-reset small secondary"
+              onclick="bsClearPlacement()"
+            >
+              🧹 Clear
+            </button>
+          </div>
+          <button
+            id="bs-ready-btn"
+            class="btn-reset"
+            onclick="bsReady()"
+            style="display: none"
+          >
+            ✅ Ready!
+          </button>
+        </div>
+        <div class="bs-side" id="bs-right">
+          <h3 id="bs-right-title">Enemy Grid (Player 2)</h3>
+          <div id="bs-enemy-board" class="bs-grid locked"></div>
+          <div id="bs-ship-status" class="bs-ship-status"></div>
+        </div>
+      </div>
+      <div class="controls-hint">
+        <span><kbd>R</kbd> Rotate ship · Click enemy grid to fire</span>
+      </div>
+    </div>
+
+    <!-- CHECKERS -->
+    <div id="checkers-screen" class="screen game-screen">
+      <div class="game-header">
+        <button class="back-btn" onclick="goBack()">← Menu</button>
+        <h2 class="game-title">♟️ Checkers</h2>
+        <div class="header-right">
+          <button
+            class="header-btn"
+            onclick="restartCurrentGame()"
+            title="New Game"
+          >
+            🔄
+          </button>
+          <button class="header-btn" onclick="showRules()" title="Rules">
+            ℹ️
+          </button>
+          <button
+            class="header-btn sound-toggle"
+            onclick="toggleSound()"
+            title="Sound"
+          >
+            🔊
+          </button>
+        </div>
+      </div>
+      <div class="players-bar">
+        <div class="player-indicator" id="chk-p1">⬛ Player 1 (Dark)</div>
+        <div class="vs-divider">VS</div>
+        <div class="player-indicator" id="chk-p2">⬜ Player 2 (Light)</div>
+      </div>
+      <div id="chk-status" class="status-msg">Player 1's Turn</div>
+      <div id="chk-board" class="chk-board"></div>
+      <div class="score-panel">
+        <span>Player 1: <b id="chk-s1">0</b></span>
+        <span>Player 2: <b id="chk-s2">0</b></span>
+      </div>
+    </div>
+
+    <!-- AIR HOCKEY -->
+    <div id="airhockey-screen" class="screen game-screen">
+      <div class="game-header">
+        <button class="back-btn" onclick="goBack()">← Menu</button>
+        <h2 class="game-title">🏒 Air Hockey</h2>
+        <div class="header-right">
+          <button
+            class="header-btn"
+            onclick="togglePause()"
+            title="Pause (P)"
+          >
+            ⏸
+          </button>
+          <button
+            class="header-btn"
+            onclick="restartCurrentGame()"
+            title="New Game"
+          >
+            🔄
+          </button>
+          <button class="header-btn" onclick="showRules()" title="Rules">
+            ℹ️
+          </button>
+          <button
+            class="header-btn sound-toggle"
+            onclick="toggleSound()"
+            title="Sound"
+          >
+            🔊
+          </button>
+        </div>
+      </div>
+      <div class="score-panel pong-score">
+        <span>🔵 Player 1: <b id="ah-s1">0</b></span>
+        <span>🔴 Player 2: <b id="ah-s2">0</b></span>
+      </div>
+      <div class="pong-wrapper">
+        <canvas id="ah-canvas" width="700" height="500"></canvas>
+        <div id="ah-overlay" class="pong-overlay" onclick="ahStart()">
+          <div class="overlay-box" onclick="event.stopPropagation(); ahStart();">
+            <p id="ah-overlay-msg">Air Hockey Arena!</p>
+            <button id="ah-overlay-btn" class="btn-reset overlay-btn-pulse" onclick="ahStart()">▶ Continue (Space)</button>
+          </div>
+        </div>
+        <div id="mobile-ah-zones" class="mobile-touch-zones">
+          <div class="touch-zone" id="ah-zone-1">P1 Touch</div>
+          <div class="touch-zone" id="ah-zone-2">P2 Touch</div>
+        </div>
+      </div>
+      <div class="controls-hint">
+        <span>🔵 Player 1: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+        <span>Goal: Score 7 goals to win</span>
+        <span>🔴 Player 2: <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span>
+      </div>
+    </div>
+
+    <!-- MEMO -->
+    <div id="memo-screen" class="screen game-screen">
+      <div class="game-header">
+        <button class="back-btn" onclick="goBack()">← Menu</button>
+        <h2 class="game-title">🃏 Memo</h2>
+        <div class="header-right">
+          <button
+            class="header-btn"
+            onclick="restartCurrentGame()"
+            title="New Game"
+          >
+            🔄
+          </button>
+          <button class="header-btn" onclick="showRules()" title="Rules">
+            ℹ️
+          </button>
+          <button
+            class="header-btn sound-toggle"
+            onclick="toggleSound()"
+            title="Sound"
+          >
+            🔊
+          </button>
+        </div>
+      </div>
+      <div class="players-bar">
+        <div class="player-indicator" id="memo-p1">Player 1</div>
+        <div class="vs-divider">VS</div>
+        <div class="player-indicator" id="memo-p2">Player 2</div>
+      </div>
+      <div id="memo-status" class="status-msg">
+        Player 1's Turn – Flip 2 cards!
+      </div>
+      <div id="memo-board" class="memo-board"></div>
+      <div class="controls-bar">
+        <button class="btn-reset secondary small variant-btn active" id="memo-size-8" onclick="setMemoSize(8)">4×4</button>
+        <button class="btn-reset secondary small variant-btn" id="memo-size-12" onclick="setMemoSize(12)">4×6</button>
+      </div>
+      <div class="score-panel">
+        <span>Player 1: <b id="memo-s1">0</b> pairs</span>
+        <span>Player 2: <b id="memo-s2">0</b> pairs</span>
+      </div>
+    </div>
+
+    <!-- BATTLESHIP TURN OVERLAY -->
+    <div id="bs-turn-overlay" class="bs-turn-overlay hidden" onclick="bsStartTurn()">
+      <div class="bs-overlay-box" onclick="event.stopPropagation(); bsStartTurn();">
+        <h2>⚓ Battleship</h2>
+        <h3 id="bs-overlay-player-title">Player 2's Turn</h3>
+        <p>Pass the device to the other player and click below or press Space.</p>
+        <button id="bs-turn-overlay-btn" class="btn-reset overlay-btn-pulse" onclick="bsStartTurn()">
+          ▶ Continue Turn (Space)
+        </button>
+      </div>
+    </div>
+
+    <!-- COUNTDOWN ANIMATION OVERLAY -->
+    <div id="countdown-overlay" class="countdown-overlay hidden">
+      <div class="countdown-card">
+        <div class="countdown-header-badge">⚔️ MATCH DUEL</div>
+        <div class="countdown-players-bar">
+          <div class="cd-player-pill p1-pill">
+            <span class="cd-avatar" id="cd-p1-avatar">👾</span>
+            <span class="cd-name" id="cd-p1-name">Player 1</span>
+          </div>
+          <div class="cd-vs-badge">VS</div>
+          <div class="cd-player-pill p2-pill">
+            <span class="cd-avatar" id="cd-p2-avatar">🤖</span>
+            <span class="cd-name" id="cd-p2-name">Player 2</span>
+          </div>
+        </div>
+        <div class="countdown-subtext" id="cd-subtext">GET READY!</div>
+        <div class="countdown-display-wrapper">
+          <div class="cd-pulse-ring"></div>
+          <div class="cd-pulse-ring outer"></div>
+          <div class="countdown-number" id="cd-number">3</div>
+        </div>
+        <div class="countdown-hint">
+          <span>⌨️ Position your hands on the keyboard!</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACHIEVEMENTS MODAL -->
+    <div id="achievements-modal" class="modal-backdrop" onclick="hideAchievementsModal()">
+      <div class="modal-content" onclick="event.stopPropagation()">
+        <div class="modal-header">
+          <h3>🏆 Achievements & Stats</h3>
+          <button class="close-modal-btn" onclick="hideAchievementsModal()" title="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div id="achievements-grid" class="achievements-grid"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-reset small" onclick="hideAchievementsModal()">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROFILE MODAL -->
+    <div id="profile-modal" class="modal-backdrop" onclick="hideProfileModal()">
+      <div class="modal-content" onclick="event.stopPropagation()">
+        <div class="modal-header">
+          <h3 id="profile-modal-title">Edit Player Profile</h3>
+          <button class="close-modal-btn" onclick="hideProfileModal()" title="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="profile-edit-box">
+            <label for="profile-name-input">Player Name:</label>
+            <input type="text" id="profile-name-input" maxlength="12" placeholder="Enter name..." />
+            <label>Select Avatar:</label>
+            <div class="avatar-picker-grid">
+              <button class="avatar-opt" onclick="selectAvatar('👾')">👾</button>
+              <button class="avatar-opt" onclick="selectAvatar('🐉')">🐉</button>
+              <button class="avatar-opt" onclick="selectAvatar('🦊')">🦊</button>
+              <button class="avatar-opt" onclick="selectAvatar('⚡')">⚡</button>
+              <button class="avatar-opt" onclick="selectAvatar('🤖')">🤖</button>
+              <button class="avatar-opt" onclick="selectAvatar('👑')">👑</button>
+              <button class="avatar-opt" onclick="selectAvatar('🚀')">🚀</button>
+              <button class="avatar-opt" onclick="selectAvatar('💀')">💀</button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-reset small" onclick="saveProfileEdit()">Save Profile</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RULES & TUTORIAL MODAL -->
+    <div id="rules-modal" class="modal-backdrop" onclick="hideRules()">
+      <div class="modal-content" onclick="event.stopPropagation()">
+        <div class="modal-header">
+          <h3 id="modal-game-title">Game Rules</h3>
+          <button class="close-modal-btn" onclick="hideRules()" title="Close">&times;</button>
+        </div>
+        <div class="tutorial-game-selector">
+          <label for="tutorial-game-select">Select Game:</label>
+          <select id="tutorial-game-select" onchange="showRules(this.value)">
+            <option value="tictactoe">⭕ Tic-Tac-Toe</option>
+            <option value="pong">🏓 Pong ⚡</option>
+            <option value="connect4">🔴 Connect 4</option>
+            <option value="snake">🐍 Snake (2-Player)</option>
+            <option value="battleship">⚓ Battleship</option>
+            <option value="checkers">♟️ Checkers</option>
+            <option value="airhockey">🏒 Air Hockey</option>
+            <option value="memo">🃏 Memo</option>
+          </select>
+        </div>
+        <div class="tutorial-tabs">
+          <button id="tab-btn-rules" class="tutorial-tab active" onclick="switchTutorialTab('rules')">📖 Rules</button>
+          <button id="tab-btn-controls" class="tutorial-tab" onclick="switchTutorialTab('controls')">🕹️ Controls</button>
+          <button id="tab-btn-tips" class="tutorial-tab" onclick="switchTutorialTab('tips')">💡 Tips & Strategy</button>
+        </div>
+        <div class="modal-body">
+          <div id="tab-pane-rules" class="tab-pane active"></div>
+          <div id="tab-pane-controls" class="tab-pane hidden"></div>
+          <div id="tab-pane-tips" class="tab-pane hidden"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-reset small" onclick="hideRules()">
+            Got it, let's play! 🚀
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast-container"></div>
+    <script type="module" src="./script.js"></script>
+  </body>
+</html>
