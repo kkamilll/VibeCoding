@@ -1,46 +1,40 @@
 # VibeCoding
 
-A collection of four local web applications that run completely offline — with zero npm dependencies, external CDNs, or trackers.
+Four small web applications in one place: games, lotteries, an interactive CV and a date invitation. They work offline and have no dependencies.
 
-## Applications
+## Features
 
-| Application | Path | Highlights |
-| --- | --- | --- |
-| **GameHub** | `/games/` | 8 games (1v1 / CPU): Tic-Tac-Toe, Pong, Connect 4, Snake, Battleship, Checkers, Air Hockey, Memo · pause (`P`), random game, profiles, achievements, `PL / EN`. |
-| **Lottery Hub** | `/lottery/` | Wheel of Fortune, Spin the Bottle, Lottery Machine, Coin Flip · templates, JSON import/export, history, `PL / EN`. |
-| **Catch My CV** | `/fishing_cv/` | Interactive portfolio built as a fishing game with catchable CV items, Web Audio API sound effects, and `PL / EN`. |
-| **Date Invite** | `/date_invitation/` | Interactive invitation with date selection, local confetti, copyable plan summary, and `PL / EN`. |
+- **GameHub (`/games/`):** Tic-Tac-Toe, Pong, Connect 4, Snake, Battleship, Checkers, Air Hockey and Memo, for two players or against the computer, with profiles and achievements
+- **Lottery Hub (`/lottery/`):** Wheel of Fortune, Spin the Bottle, Lottery Machine and Coin Flip, with templates, history, JSON import and export
+- **Catch My CV (`/fishing_cv/`):** a portfolio in the form of a fishing game
+- **Date Invite (`/date_invitation/`):** an invitation with date selection, confetti and a plan to copy
+- **Languages:** Polish and English in every application
 
-## Getting Started
+## Getting started
 
-Requires only **Node.js** (no `npm install` needed):
+Requires Node.js. There is nothing to install.
 
 ```bash
-npm start
+npm start    # http://127.0.0.1:3000 or the next free port
 ```
-
-The server starts locally at `http://127.0.0.1:3000` (if the port is already in use, it automatically picks the next available one).
 
 ## Security
 
-- **Zero npm dependencies** – no `node_modules`; pure HTML, CSS, JavaScript, and the built-in Node.js `http` module.
-- **100% offline** – every page enforces a `Content-Security-Policy` with `connect-src 'none'` and `Referrer-Policy: no-referrer`.
-- **Hardened local server** (`scripts/dev.js`) – binds only to `127.0.0.1`, with path traversal protection, directory allowlisting, blocked internal files, and escaped HTTP error responses (XSS protection).
+Every page has a Content Security Policy that blocks network connections. The local server listens only on `127.0.0.1`, serves only allowed folders and is protected against path traversal.
 
-## Structure
+## Architecture
 
-```text
-VibeCoding/
-├── index.html          # Main hub menu
-├── package.json        # start / dev scripts
-├── scripts/dev.js      # Local HTTP server
-├── games/              # GameHub
-├── lottery/            # Lottery Hub
-├── fishing_cv/         # Catch My CV
-├── date_invitation/    # Date Invite
-└── LICENSE             # MIT License
+HTML, CSS, JavaScript and the built-in Node.js `http` module.
+
+```
+index.html         main menu
+games/             GameHub
+lottery/           Lottery Hub
+fishing_cv/        Catch My CV
+date_invitation/   Date Invite
+scripts/dev.js     local server
 ```
 
-## License
+## Author and license
 
-This project is licensed under the [MIT License](./LICENSE).
+[Kamil](https://github.com/kkamilll). Released under the [MIT](LICENSE) license.
