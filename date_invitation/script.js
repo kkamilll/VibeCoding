@@ -22,7 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
       locale: 'en-US',
     },
   };
-  const t = () => TEXT[VibeLang.current];
+  const t = () => TEXT[AppLang.current];
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* Ekrany */
@@ -239,6 +239,6 @@ document.addEventListener('DOMContentLoaded', () => {
     renderNoButton();
     renderPlan();
   }
-  VibeLang.onChange(applyLanguage);
+  AppLang.onChange(applyLanguage);
   applyLanguage();
 });

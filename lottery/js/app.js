@@ -59,7 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
       duration: Number.isFinite(Number(savedSettings.duration)) ? Math.min(15, Math.max(3, Number(savedSettings.duration))) : 5,
       autoRemove: Boolean(savedSettings.autoRemove),
       sound: savedSettings.sound !== undefined ? Boolean(savedSettings.sound) : true,
-      tts: savedSettings.tts !== undefined ? Boolean(savedSettings.tts) : true,
+      tts: savedSettings.tts !== undefined ? Boolean(savedSettings.tts) : false,
       palette: ['vibrant', 'retro', 'pastel', 'gold'].includes(savedSettings.palette) ? savedSettings.palette : 'vibrant'
     },
     activeMode: 'mode-wheel',
@@ -533,7 +533,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  VibeLang.onChange((lang, previous) => {
+  AppLang.onChange((lang, previous) => {
     // Nieruszony szablon tłumaczymy razem z interfejsem, własnych wpisów nie zmieniamy.
     const texts = state.items.map(item => item.text);
     const before = window.i18n.presets(previous);

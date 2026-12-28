@@ -164,5 +164,5 @@ const GAME_TEXT = {
   },
 };
 
-const dict = () => GAME_TEXT[VibeLang.current];
+const dict = () => GAME_TEXT[AppLang.current];
 const t = (key, n) => dict()[key].replace("{n}", n);

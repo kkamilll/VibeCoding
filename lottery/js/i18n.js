@@ -230,7 +230,7 @@ const PRESETS = {
 };
 
 window.i18n = {
-  get lang() { return VibeLang.current; },
+  get lang() { return AppLang.current; },
   t(key) { return TRANSLATIONS[this.lang][key] || key; },
   presets(lang = this.lang) { return PRESETS[lang]; },
   apply() {

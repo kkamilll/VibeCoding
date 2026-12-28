@@ -1,6 +1,6 @@
 /* Wspólny wybór języka (PL / EN) dla wszystkich aplikacji. */
 (() => {
-  const KEY = 'vibecoding_lang';
+  const KEY = 'mini_apps_lang';
   const listeners = [];
   let current = (navigator.language || '').toLowerCase().startsWith('pl') ? 'pl' : 'en';
   try {
@@ -21,7 +21,7 @@
     });
   }
 
-  window.VibeLang = {
+  window.AppLang = {
     get current() { return current; },
     onChange(fn) { listeners.push(fn); },
   };

@@ -70,14 +70,14 @@ function sendError(res, statusCode, title) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${statusCode} | vibeCoding</title>
+  <title>${statusCode} | mini-apps</title>
   <link rel="stylesheet" href="/shared/theme.css">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <main class="hub">
     <h1>${statusCode} – ${escapeHtml(title)}</h1>
-    <a class="btn secondary" href="/">← vibeCoding</a>
+    <a class="btn secondary" href="/">← mini-apps</a>
   </main>
 </body>
 </html>`);
@@ -192,7 +192,7 @@ server.on('error', (err) => {
 
 server.on('listening', () => {
   const url = `http://${HOST}:${port}`;
-  console.log(`vibeCoding działa: ${url}\nCtrl+C kończy pracę.`);
+  console.log(`mini-apps działa: ${url}\nCtrl+C kończy pracę.`);
 
   if (process.env.NO_OPEN === '1') return;
   const [cmd, args] =

@@ -594,7 +594,7 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast(t(isSinglePlayer ? "solo" : "duo"));
   });
   $("game-search").addEventListener("input", filterGames);
-  VibeLang.onChange(applyGameLang);
+  AppLang.onChange(applyGameLang);
   setupTouch();
   renderPrefs();
   updateScoresUI();

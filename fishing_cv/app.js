@@ -20,7 +20,7 @@ const STATE = {
 let currentState = STATE.INTRO;
 let isMuted = false;
 let audioController = null;
-let currentLang = VibeLang.current;
+let currentLang = AppLang.current;
 let catchCount = 0;
 
 // Game State Variables
@@ -477,7 +477,7 @@ function setupEventListeners() {
         startGame();
     });
 
-    VibeLang.onChange(applyLanguage);
+    AppLang.onChange(applyLanguage);
 
     // Mute button
     audioToggle.addEventListener('click', () => {
