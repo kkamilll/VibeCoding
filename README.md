@@ -2,6 +2,8 @@
 
 Cztery małe aplikacje w jednym miejscu: gry, losowania, interaktywne CV i zaproszenie na randkę. Działają bez internetu.
 
+**[Otwórz aplikację](https://kkamilll.github.io/mini-apps/)**
+
 ![Strona główna](docs/screenshot.png)
 
 ## Funkcje
