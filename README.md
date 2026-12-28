@@ -2,6 +2,8 @@
 
 Cztery małe aplikacje w jednym miejscu: gry, losowania, interaktywne CV i zaproszenie na randkę. Działają bez internetu.
 
+![Strona główna](docs/screenshot.png)
+
 ## Funkcje
 
 - **GameHub:** kółko i krzyżyk, Pong, Connect 4, Snake, statki, warcaby, Air Hockey i Memo, we dwoje lub z komputerem na trzech poziomach, z profilami i trofeami
