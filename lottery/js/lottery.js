@@ -12,12 +12,13 @@ class LotteryEngine {
     this.drumAngle = 0;
     this.animId = null;
     this.onSpinComplete = null;
+    this.spinDuration = 3500;
 
     this.sphereX = 300;
     this.sphereY = 250;
     this.sphereRadius = 180;
 
-    this.colors = ['#ef4444', '#f59e0b', '#10b981', '#06b6d4', '#6366f1', '#ec4899', '#8b5cf6', '#3b82f6'];
+    this.colors = ['#c8452f', '#c98a1e', '#3d7d4f', '#2f6aa3', '#7a4b63', '#c8662a', '#35807b', '#5c6670'];
     this.isDpiSet = false;
 
     if (this.canvas) {
@@ -38,6 +39,10 @@ class LotteryEngine {
     }
   }
 
+  setSpinDuration(seconds) {
+    this.spinDuration = seconds * 1000;
+  }
+
   setItems(items) {
     this.items = items;
     this.initBalls();
@@ -46,6 +51,8 @@ class LotteryEngine {
   initBalls() {
     this.balls = [];
     if (!this.items || this.items.length === 0) return;
+
+    const radius = Math.max(9, Math.min(24, 120 / Math.sqrt(this.items.length)));
 
     this.items.forEach((item, index) => {
       // Przypisywanie losowej pozycji wewnątrz bębna
@@ -60,7 +67,7 @@ class LotteryEngine {
         y: this.sphereY + Math.sin(angle) * r,
         vx: (Math.random() - 0.5) * 6,
         vy: (Math.random() - 0.5) * 6,
-        radius: 20,
+        radius,
         color: this.colors[index % this.colors.length]
       });
     });
@@ -69,8 +76,11 @@ class LotteryEngine {
   startLoop() {
     if (this.animId) cancelAnimationFrame(this.animId);
     const loop = () => {
-      this.update();
-      this.draw();
+      // Ukryty tryb nie zużywa procesora
+      if (this.isSpinning || this.canvas.offsetParent) {
+        this.update();
+        this.draw();
+      }
       this.animId = requestAnimationFrame(loop);
     };
     loop();
@@ -162,7 +172,7 @@ class LotteryEngine {
     // 1. Rysowanie Stojaka i rury wylotowej
     ctx.save();
     ctx.lineWidth = 12;
-    ctx.strokeStyle = '#334155';
+    ctx.strokeStyle = '#7d5533';
     // Podstawa
     ctx.beginPath();
     ctx.moveTo(180, 520);
@@ -179,7 +189,7 @@ class LotteryEngine {
 
     // Rura wylotowa pod bębnem
     ctx.lineWidth = 26;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.strokeStyle = '#c3cbc7';
     ctx.beginPath();
     ctx.moveTo(this.sphereX, this.sphereY + this.sphereRadius - 10);
     ctx.lineTo(this.sphereX, 480);
@@ -192,30 +202,17 @@ class LotteryEngine {
       ctx.beginPath();
       ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
 
-      // Gradient 3D dla kuli
-      const grad = ctx.createRadialGradient(
-        ball.x - ball.radius * 0.3,
-        ball.y - ball.radius * 0.3,
-        2,
-        ball.x,
-        ball.y,
-        ball.radius
-      );
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.3, ball.color);
-      grad.addColorStop(1, '#000000');
-
-      ctx.fillStyle = grad;
+      ctx.fillStyle = ball.color;
       ctx.fill();
 
       // Numer / Tekst na kuli
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 11px "Outfit", sans-serif';
+      ctx.font = '700 12px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       let txt = ball.text;
-      if (txt.length > 3) txt = (ball.index + 1).toString();
-      ctx.fillText(txt, ball.x, ball.y);
+      if (Array.from(txt).length > 3) txt = (ball.index + 1).toString();
+      if (ball.radius >= 13) ctx.fillText(txt, ball.x, ball.y);
 
       ctx.restore();
     });
@@ -225,30 +222,18 @@ class LotteryEngine {
     ctx.beginPath();
     ctx.arc(this.sphereX, this.sphereY, this.sphereRadius, 0, Math.PI * 2);
 
-    const glassGrad = ctx.createRadialGradient(
-      this.sphereX - 40,
-      this.sphereY - 40,
-      10,
-      this.sphereX,
-      this.sphereY,
-      this.sphereRadius
-    );
-    glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.05)');
-    glassGrad.addColorStop(0.85, 'rgba(56, 189, 248, 0.15)');
-    glassGrad.addColorStop(1, 'rgba(56, 189, 248, 0.4)');
-
-    ctx.fillStyle = glassGrad;
+    ctx.fillStyle = 'rgba(150, 190, 205, 0.18)';
     ctx.fill();
 
     ctx.lineWidth = 6;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+    ctx.strokeStyle = '#8b979c';
     ctx.stroke();
 
     // Łopatka obrotowa wewnątrz bębna
     ctx.translate(this.sphereX, this.sphereY);
     ctx.rotate(this.drumAngle);
     ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+    ctx.strokeStyle = 'rgba(60, 70, 75, 0.45)';
     ctx.beginPath();
     ctx.moveTo(-this.sphereRadius + 15, 0);
     ctx.lineTo(this.sphereRadius - 15, 0);
@@ -262,7 +247,6 @@ class LotteryEngine {
 
     this.isSpinning = true;
 
-    // Losowanie po 3.5 sekundach intensywnego mieszania
     setTimeout(() => {
       this.isSpinning = false;
 
@@ -272,7 +256,7 @@ class LotteryEngine {
       if (this.onSpinComplete) {
         this.onSpinComplete(winnerItem, winnerIndex);
       }
-    }, 3500);
+    }, this.spinDuration);
   }
 }
 

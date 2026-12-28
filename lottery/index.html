@@ -2,40 +2,40 @@
 <html lang="pl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Centrum Losowań - Koło Fortuny, Butelka, Loteria & Moneta</title>
-  <meta name="description" content="Interaktywne centrum losowań: Koło Fortuny, Zakręć Butelką, Bęben Loterii oraz Orzeł czy Reszka z własnymi wpisami, dźwiękiem i konfetti.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; media-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lottery Hub</title>
+  <meta name="description" content="Koło fortuny, butelka, maszyna losująca i rzut monetą.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 -3 30 30' fill='none' stroke='%232c7350' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='-3' y='-3' width='30' height='30' rx='7' fill='%23ffffff' stroke='none'/%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='12' cy='12' r='2.2'/%3E%3Cpath d='M12 3v6.8M12 14.2V21M3 12h6.8M14.2 12H21M5.6 5.6l4.8 4.8M13.6 13.6l4.8 4.8M18.4 5.6l-4.8 4.8M10.4 13.6l-4.8 4.8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../shared/theme.css">
   <link rel="stylesheet" href="style.css">
+  <script src="../shared/lang.js"></script>
 </head>
-<body>
+<body class="theme-lottery">
   <!-- Canvas dla efektów konfetti -->
   <canvas id="confetti-canvas"></canvas>
 
   <div class="app-container">
-    <!-- Nagłówek -->
-    <header class="app-header">
-      <div class="brand">
-        <a href="../" class="hub-back-btn" title="Powrót do VibeCoding Hub">← Hub</a>
-        <h1 data-i18n="appTitle">Lottery Hub</h1>
+    <header class="app-bar">
+      <div class="bar-group">
+        <a href="../index.html" class="bar-btn"><span class="ico ico-back"></span>Hub</a>
+        <h1 class="bar-title">Lottery Hub</h1>
       </div>
-      <div class="header-actions">
-        <button id="btn-lang-toggle" class="icon-btn lang-btn" title="Zmień język / Switch Language">
-          <span>PL</span>
-        </button>
-        <button id="btn-shortcuts" class="icon-btn" title="Skróty klawiszowe (Spacja / Enter)">⌨</button>
-        <button id="btn-sound-toggle" class="icon-btn" title="Włącz/Wyłącz Dźwięk">🔊</button>
-        <button id="btn-fullscreen" class="icon-btn" title="Pełny ekran">⛶</button>
+      <div class="bar-group">
+        <button id="btn-shortcuts" class="bar-btn" data-title-pl="Skróty klawiszowe" data-title-en="Keyboard shortcuts"><span class="ico ico-keyboard"></span></button>
+        <button id="btn-fullscreen" class="bar-btn" data-title-pl="Pełny ekran" data-title-en="Fullscreen"><span class="ico ico-expand"></span></button>
+        <button id="btn-sound-toggle" class="bar-btn" data-title-pl="Dźwięk" data-title-en="Sound"><span class="ico ico-sound"></span></button>
+        <button class="bar-btn" data-lang-toggle>PL</button>
       </div>
     </header>
 
     <!-- Nawigacja Po Trybach Losowania (Mode Selector) -->
     <nav class="modes-navbar">
-      <button class="mode-btn active" data-mode="mode-wheel" data-i18n="modeWheel">🎡 Koło Fortuny</button>
-      <button class="mode-btn" data-mode="mode-bottle" data-i18n="modeBottle">🍾 Zakręć Butelką</button>
-      <button class="mode-btn" data-mode="mode-lottery" data-i18n="modeLottery">🎱 Maszyna Loterii</button>
-      <button class="mode-btn" data-mode="mode-coin" data-i18n="modeCoin">🪙 Orzeł czy Reszka</button>
+      <button class="mode-btn active" data-mode="mode-wheel" data-i18n="modeWheel">Koło Fortuny</button>
+      <button class="mode-btn" data-mode="mode-bottle" data-i18n="modeBottle">Zakręć Butelką</button>
+      <button class="mode-btn" data-mode="mode-lottery" data-i18n="modeLottery">Maszyna Loterii</button>
+      <button class="mode-btn" data-mode="mode-coin" data-i18n="modeCoin">Orzeł czy Reszka</button>
     </nav>
 
     <!-- Główny układ dwukolumnowy -->
@@ -48,19 +48,8 @@
         <div class="mode-container active" id="mode-wheel">
           <div class="game-card">
             <div class="wheel-wrapper">
-              <div class="wheel-pointer" id="wheel-pointer">
-                <svg viewBox="0 0 40 50" class="pointer-svg">
-                  <path d="M20 50 L5 10 C0 3, 10 0, 20 0 C30 0, 40 3, 35 10 Z" fill="url(#pointer-gradient)" filter="url(#drop-shadow)" />
-                  <defs>
-                    <linearGradient id="pointer-gradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="#ff4757" />
-                      <stop offset="100%" stop-color="#ff6b81" />
-                    </linearGradient>
-                    <filter id="drop-shadow" x="-20%" y="-20%" width="140%" height="140%">
-                      <feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#000" flood-opacity="0.5"/>
-                    </filter>
-                  </defs>
-                </svg>
+              <div class="wheel-pointer" id="wheel-pointer" aria-hidden="true">
+                <svg viewBox="0 0 40 50"><path d="M20 50 L5 12 C0 3 10 0 20 0 C30 0 40 3 35 12 Z"/></svg>
               </div>
               <canvas id="wheel-canvas" width="600" height="600"></canvas>
               <button id="btn-spin-center" class="spin-center-btn">
@@ -69,8 +58,8 @@
               </button>
             </div>
             <div class="game-controls">
-              <button id="btn-spin" class="primary-spin-btn" data-i18n="btnSpinWheel">🔄 Zakręć Kołem</button>
-              <button id="btn-shuffle" class="secondary-btn" title="Wymieszaj opcje" data-i18n="btnShuffle">🔀 Wymieszaj</button>
+              <button id="btn-spin" class="btn spin-btn" data-i18n="btnSpinWheel">Zakręć Kołem</button>
+              <button id="btn-shuffle" class="btn secondary" data-i18n="btnShuffle">Wymieszaj</button>
             </div>
           </div>
         </div>
@@ -82,7 +71,7 @@
               <canvas id="bottle-canvas" width="600" height="600"></canvas>
             </div>
             <div class="game-controls">
-              <button id="btn-spin-bottle" class="primary-spin-btn" data-i18n="btnSpinBottle">🍾 Zakręć Butelką!</button>
+              <button id="btn-spin-bottle" class="btn spin-btn" data-i18n="btnSpinBottle">Zakręć Butelką!</button>
             </div>
           </div>
         </div>
@@ -94,7 +83,7 @@
               <canvas id="lottery-canvas" width="600" height="600"></canvas>
             </div>
             <div class="game-controls">
-              <button id="btn-draw-lottery" class="primary-spin-btn" data-i18n="btnDrawLottery">🎱 Wylosuj Kulę!</button>
+              <button id="btn-draw-lottery" class="btn spin-btn" data-i18n="btnDrawLottery">Wylosuj Kulę!</button>
             </div>
           </div>
         </div>
@@ -106,20 +95,20 @@
               <div class="coin-3d" id="coin-3d">
                 <div class="coin-face coin-front">
                   <div class="coin-inner">
-                    <span style="font-size:2.5rem">🦅</span>
+                    <span class="big-emoji">🦅</span>
                     <span data-i18n="coinHeads">ORZEŁ</span>
                   </div>
                 </div>
                 <div class="coin-face coin-back">
                   <div class="coin-inner">
-                    <span style="font-size:2.5rem">🪙</span>
+                    <span class="big-emoji">🪙</span>
                     <span data-i18n="coinTails">RESZKA</span>
                   </div>
                 </div>
               </div>
             </div>
             <div class="game-controls">
-              <button id="btn-flip-coin" class="primary-spin-btn" data-i18n="btnFlipCoin">🪙 Rzuć Monetą!</button>
+              <button id="btn-flip-coin" class="btn spin-btn" data-i18n="btnFlipCoin">Rzuć Monetą!</button>
             </div>
           </div>
         </div>
@@ -130,25 +119,25 @@
       <section class="panel-section">
         <!-- Nawigacja zakładek -->
         <div class="tabs-header">
-          <button class="tab-btn active" data-tab="tab-items">📋 <span data-i18n="tabItems">Elementy</span> (<span id="items-count">0</span>)</button>
-          <button class="tab-btn" data-tab="tab-presets" data-i18n="tabPresets">✨ Szablony</button>
-          <button class="tab-btn" data-tab="tab-history" data-i18n="tabHistory">🕒 Historia</button>
-          <button class="tab-btn" data-tab="tab-settings" data-i18n="tabSettings">⚙️ Ustawienia</button>
+          <button class="tab-btn active" data-tab="tab-items"><span data-i18n="tabItems">Elementy</span> (<span id="items-count">0</span>)</button>
+          <button class="tab-btn" data-tab="tab-presets" data-i18n="tabPresets">Szablony</button>
+          <button class="tab-btn" data-tab="tab-history" data-i18n="tabHistory">Historia</button>
+          <button class="tab-btn" data-tab="tab-settings" data-i18n="tabSettings">Ustawienia</button>
         </div>
 
         <!-- Zakładka 1: Elementy -->
         <div class="tab-content active" id="tab-items">
           <div class="add-item-form">
             <div class="input-group">
-              <input type="text" id="new-item-input" placeholder="Wpisz nową opcję i naciśnij Enter..." data-i18n-placeholder="inputPlaceholder" autocomplete="off" maxlength="100">
-              <button id="btn-add-item" class="btn-icon-add" data-i18n="btnAdd">➕ Dodaj</button>
+              <input type="text" id="new-item-input" placeholder="Wpisz nową opcję i naciśnij Enter..." data-i18n-placeholder="inputPlaceholder" autocomplete="off" maxlength="100" aria-label="Nowa opcja">
+              <button id="btn-add-item" class="btn" data-i18n="btnAdd">Dodaj</button>
             </div>
             <div class="form-actions">
-              <button id="btn-open-bulk" class="btn-text" data-i18n="btnBulk">📝 Wklej wiele</button>
-              <button id="btn-export-json" class="btn-text" data-i18n="btnExport">⬇️ Eksportuj</button>
-              <button id="btn-import-json" class="btn-text" data-i18n="btnImport">⬆️ Importuj</button>
+              <button id="btn-open-bulk" class="btn secondary small" data-i18n="btnBulk">Wklej wiele</button>
+              <button id="btn-export-json" class="btn secondary small" data-i18n="btnExport">Eksportuj</button>
+              <button id="btn-import-json" class="btn secondary small" data-i18n="btnImport">Importuj</button>
               <input type="file" id="file-import-input" accept=".json,.txt" class="hidden">
-              <button id="btn-clear-items" class="btn-text danger" data-i18n="btnClearItems">🗑️ Wyczyść</button>
+              <button id="btn-clear-items" class="btn secondary small danger" data-i18n="btnClearItems">Wyczyść</button>
             </div>
           </div>
 
@@ -157,7 +146,7 @@
               <!-- Elementy generowane dynamicznie -->
             </ul>
             <div id="empty-state" class="empty-state hidden">
-              <span style="font-size:2.5rem">🎯</span>
+              <span class="big-emoji">🎯</span>
               <p data-i18n="emptyStateTitle">Brak elementów do losowania.</p>
               <span data-i18n="emptyStateSub">Wpisz nową opcję powyżej lub wybierz gotowy szablon!</span>
             </div>
@@ -222,13 +211,13 @@
         <div class="tab-content" id="tab-history">
           <div class="history-header">
             <h3 data-i18n="historyTitle">Wyniki ostatnich losowań</h3>
-            <button id="btn-clear-history" class="btn-text danger" data-i18n="btnClearHistory">🧹 Wyczyść historię</button>
+            <button id="btn-clear-history" class="btn secondary small danger" data-i18n="btnClearHistory">Wyczyść historię</button>
           </div>
           <ul id="history-list" class="history-list">
             <!-- Wpisy historii -->
           </ul>
           <div id="history-empty" class="empty-state">
-            <span style="font-size:2.5rem">🏆</span>
+            <span class="big-emoji">🏆</span>
             <p data-i18n="historyEmptyTitle">Brak historii losowań</p>
             <span data-i18n="historyEmptySub">Wykonaj losowanie, aby zobaczyć pierwsze wyniki!</span>
           </div>
@@ -295,7 +284,7 @@
               <div class="setting-control">
                 <select id="color-palette" class="custom-select">
                   <option value="vibrant" data-i18n="paletteVibrant">Żywy i tęczowy</option>
-                  <option value="neon" data-i18n="paletteNeon">Cyberpunk Neon</option>
+                  <option value="retro" data-i18n="paletteRetro">Retro</option>
                   <option value="pastel" data-i18n="palettePastel">Subtelny Pastel</option>
                   <option value="gold" data-i18n="paletteGold">Złoty & Elegancja</option>
                 </select>
@@ -312,16 +301,16 @@
   <div id="modal-bulk" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>📝 <span data-i18n="modalBulkTitle">Masowy Edytor Opcji</span></h3>
-        <button class="modal-close" data-close="modal-bulk">&times;</button>
+        <h3><span data-i18n="modalBulkTitle">Masowy Edytor Opcji</span></h3>
+        <button class="bar-btn modal-close" data-title-pl="Zamknij" data-title-en="Close" data-close="modal-bulk"><span class="ico ico-close"></span></button>
       </div>
       <div class="modal-body">
         <p data-i18n="modalBulkBody">Wpisz lub wklej elementy (każda nowa linijka to jeden element):</p>
         <textarea id="bulk-textarea" rows="10" placeholder="Ania&#10;Bartek&#10;Cezary&#10;Dariusz..." data-i18n-placeholder="bulkPlaceholder"></textarea>
       </div>
       <div class="modal-footer">
-        <button class="secondary-btn" data-close="modal-bulk" data-i18n="btnCancel">Anuluj</button>
-        <button id="btn-save-bulk" class="primary-btn" data-i18n="btnSaveBulk">Zapisz elementy</button>
+        <button class="btn secondary" data-close="modal-bulk" data-i18n="btnCancel">Anuluj</button>
+        <button id="btn-save-bulk" class="btn" data-i18n="btnSaveBulk">Zapisz elementy</button>
       </div>
     </div>
   </div>
@@ -329,16 +318,15 @@
   <!-- Modal 2: Ogłoszenie Wygranej / Zwycięzca -->
   <div id="modal-winner" class="modal-backdrop hidden">
     <div class="modal-card winner-card">
-      <div class="winner-crown">👑</div>
-      <h2 class="winner-title" data-i18n="winnerTitle">WYLOSOWANO!</h2>
+            <h2 class="winner-title" data-i18n="winnerTitle">WYLOSOWANO!</h2>
       <div class="winner-box">
-        <span id="winner-text">Zwycięzca</span>
+        <span id="winner-text"></span>
       </div>
       <div class="winner-actions">
-        <button id="btn-remove-winner" class="secondary-btn danger" data-i18n="btnRemoveWinner">🗑️ Usuń i losuj dalej</button>
-        <button id="btn-spin-again" class="primary-btn" data-i18n="btnSpinAgain">🔄 Zakręć ponownie</button>
+        <button id="btn-remove-winner" class="btn secondary danger" data-i18n="btnRemoveWinner">Usuń i losuj dalej</button>
+        <button id="btn-spin-again" class="btn" data-i18n="btnSpinAgain">Zakręć ponownie</button>
       </div>
-      <button class="modal-close winner-close-btn" data-close="modal-winner">&times;</button>
+      <button class="bar-btn modal-close winner-close-btn" data-title-pl="Zamknij" data-title-en="Close" data-close="modal-winner"><span class="ico ico-close"></span></button>
     </div>
   </div>
 
@@ -346,17 +334,17 @@
   <div id="modal-shortcuts" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>⌨️ <span data-i18n="shortcutsTitle">Skróty Klawiszowe</span></h3>
-        <button class="modal-close" data-close="modal-shortcuts">&times;</button>
+        <h3><span data-i18n="shortcutsTitle">Skróty Klawiszowe</span></h3>
+        <button class="bar-btn modal-close" data-title-pl="Zamknij" data-title-en="Close" data-close="modal-shortcuts"><span class="ico ico-close"></span></button>
       </div>
       <div class="modal-body">
         <ul class="shortcuts-list">
-          <li><kbd>Spacja</kbd> / <kbd>Enter</kbd> <span data-i18n="shortcutSpin">– Uruchom losowanie w wybranym trybie</span></li>
-          <li><kbd>Esc</kbd> <span data-i18n="shortcutClose">– Zamknij okno dialogowe / wygranej</span></li>
+          <li><kbd data-i18n="keySpace">Spacja</kbd> / <kbd>Enter</kbd> <span data-i18n="shortcutSpin">Uruchom losowanie w wybranym trybie</span></li>
+          <li><kbd>Esc</kbd> <span data-i18n="shortcutClose">Zamknij okno dialogowe / wygranej</span></li>
         </ul>
       </div>
       <div class="modal-footer">
-        <button class="primary-btn" data-close="modal-shortcuts" data-i18n="btnClose">Zamknij</button>
+        <button class="btn" data-close="modal-shortcuts" data-i18n="btnClose">Zamknij</button>
       </div>
     </div>
   </div>

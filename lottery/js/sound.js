@@ -163,9 +163,10 @@ class SoundEngine {
     if (!this.enabled || !('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.cancel();
-      const lang = (window.i18n && window.i18n.lang) || 'pl';
-      const prefix = (window.i18n && window.i18n.t('ttsAnnouncement')) || 'Wylosowano:';
-      const utterance = new SpeechSynthesisUtterance(`${prefix} ${text}`);
+      const lang = window.i18n.lang;
+      const prefix = window.i18n.t('ttsAnnouncement');
+      const spoken = text.replace(/\p{Extended_Pictographic}/gu, '').trim() || text;
+      const utterance = new SpeechSynthesisUtterance(`${prefix} ${spoken}`);
       utterance.lang = lang === 'en' ? 'en-US' : 'pl-PL';
       utterance.rate = 1.0;
       utterance.pitch = 1.1;

@@ -1,1215 +1,9 @@
-/* ============================================================
-   script.js – 8 two-player browser games with AI & Achievements
-   ============================================================ */
-
-// ── Safe LocalStorage Helpers ──────────────────────────────────
-function safeGetJSON(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed !== null && typeof parsed === "object" ? parsed : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function safeSetJSON(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage errors (private browsing / quota)
-  }
-}
-
-// ── Master Volume & Audio Control ──────────────────────────────
-let masterVolume = 0.8;
-let activeGame = "";
-let soundEnabled = true;
-let lastPongTime = 0;
-let lastAhTime = 0;
-const fpsInterval = 1000 / 60;
-let gameSessionId = 0;
-let isPaused = false;
-let snakeWrapWalls = false;
-let memoPairCount = 8;
-
-// ── Language (EN / PL) ─────────────────────────────────────────
-let gameLang = "en";
-try {
-  const savedLang = localStorage.getItem("gamehub_lang");
-  if (savedLang === "pl" || savedLang === "en") gameLang = savedLang;
-} catch {}
-
-const GAME_I18N = {
-  en: {
-    vsCpu: "vs CPU",
-    diffEasy: "Easy",
-    diffMedium: "Medium",
-    diffHard: "Master",
-    trophies: "Trophies",
-    rules: "Rules",
-    randomGame: "🎲 Random",
-    searchPlaceholder: "Filter games...",
-    playBtn: "Play →",
-    wallsSolid: "Walls: Solid",
-    wallsWrap: "Walls: Wrap",
-    pausedMsg: "Paused – Press P or Space to resume",
-    resumeBtn: "▶ Resume (P / Space)",
-    cards: {
-      tictactoe: ["Tic-Tac-Toe", "Classic"],
-      pong: ["Pong", "Arcade"],
-      connect4: ["Connect 4", "Strategy"],
-      snake: ["Snake Arena", "Arcade"],
-      battleship: ["Battleship", "Tactical"],
-      checkers: ["Checkers", "Classic"],
-      airhockey: ["Air Hockey", "Fast"],
-      memo: ["Memo", "Memory"],
-    },
-  },
-  pl: {
-    vsCpu: "vs CPU",
-    diffEasy: "Łatwy",
-    diffMedium: "Średni",
-    diffHard: "Mistrz",
-    trophies: "Trofea",
-    rules: "Zasady",
-    randomGame: "🎲 Losowa",
-    searchPlaceholder: "Szukaj gry...",
-    playBtn: "Graj →",
-    wallsSolid: "Ściany: Twarde",
-    wallsWrap: "Ściany: Przejście",
-    pausedMsg: "Pauza – Naciśnij P lub Spację, aby wznowić",
-    resumeBtn: "▶ Wznów (P / Spacja)",
-    cards: {
-      tictactoe: ["Kółko i Krzyżyk", "Klasyk"],
-      pong: ["Pong", "Zręcznościowa"],
-      connect4: ["Connect 4", "Strategia"],
-      snake: ["Snake Arena", "Zręcznościowa"],
-      battleship: ["Statki", "Taktyczna"],
-      checkers: ["Warcaby", "Klasyk"],
-      airhockey: ["Air Hockey", "Szybka"],
-      memo: ["Memo", "Pamięciowa"],
-    },
-  },
-};
-
-function applyGameLang() {
-  const dict = GAME_I18N[gameLang] || GAME_I18N.en;
-  document.documentElement.lang = gameLang;
-  const langBtn = document.getElementById("games-lang-toggle");
-  if (langBtn) langBtn.textContent = gameLang.toUpperCase();
-
-  document.querySelectorAll("[data-i18n]").forEach((el) => {
-    const key = el.getAttribute("data-i18n");
-    if (dict[key]) el.textContent = dict[key];
-  });
-
-  const search = document.getElementById("game-search-input");
-  if (search) search.placeholder = dict.searchPlaceholder;
-
-  Object.entries(dict.cards).forEach(([id, [title, tag]]) => {
-    const card = document.getElementById("card-" + id);
-    if (!card) return;
-    const tEl = card.querySelector(".card-header-title");
-    const tagEl = card.querySelector(".card-tag");
-    if (tEl) tEl.textContent = title;
-    if (tagEl) tagEl.textContent = tag;
-  });
-
-  const wallsBtn = document.getElementById("snake-walls-btn");
-  if (wallsBtn) wallsBtn.textContent = snakeWrapWalls ? dict.wallsWrap : dict.wallsSolid;
-}
-
-window.toggleGameLang = function () {
-  synth.play("click");
-  gameLang = gameLang === "en" ? "pl" : "en";
-  try {
-    localStorage.setItem("gamehub_lang", gameLang);
-  } catch {}
-  applyGameLang();
-};
-
-window.launchRandomGame = function () {
-  const list = ["tictactoe", "pong", "connect4", "snake", "battleship", "checkers", "airhockey", "memo"];
-  const pick = list[Math.floor(Math.random() * list.length)];
-  synth.play("click");
-  launchGame(pick);
-};
-
-window.toggleSnakeWalls = function () {
-  synth.play("click");
-  snakeWrapWalls = !snakeWrapWalls;
-  const dict = GAME_I18N[gameLang] || GAME_I18N.en;
-  const wallsBtn = document.getElementById("snake-walls-btn");
-  if (wallsBtn) wallsBtn.textContent = snakeWrapWalls ? dict.wallsWrap : dict.wallsSolid;
-  showToast(snakeWrapWalls ? "🐍 Wrap-around walls enabled" : "🧱 Solid walls enabled");
-};
-
-window.setMemoSize = function (pairs) {
-  synth.play("click");
-  memoPairCount = pairs === 12 ? 12 : 8;
-  const b8 = document.getElementById("memo-size-8");
-  const b12 = document.getElementById("memo-size-12");
-  if (b8) b8.classList.toggle("active", memoPairCount === 8);
-  if (b12) b12.classList.toggle("active", memoPairCount === 12);
-  memoReset();
-};
-
-window.togglePause = function () {
-  if (isCountdownRunning) return;
-  const dict = GAME_I18N[gameLang] || GAME_I18N.en;
-
-  if (activeGame === "pong" && pongState) {
-    if (pongState.running) {
-      isPaused = true;
-      pongState.running = false;
-      cancelAnimationFrame(pongAnim);
-      document.getElementById("pong-overlay-msg").textContent = dict.pausedMsg;
-      const btn = document.getElementById("pong-overlay-btn");
-      if (btn) btn.textContent = dict.resumeBtn;
-      document.getElementById("pong-overlay").classList.remove("hidden");
-      synth.play("click");
-    } else if (isPaused) {
-      isPaused = false;
-      document.getElementById("pong-overlay").classList.add("hidden");
-      pongState.running = true;
-      lastPongTime = performance.now();
-      pongLoop();
-      synth.play("click");
-    }
-  } else if (activeGame === "snake" && snakeState) {
-    if (snakeState.running) {
-      isPaused = true;
-      snakeState.running = false;
-      clearInterval(snakeInterval);
-      document.getElementById("snake-overlay-msg").textContent = dict.pausedMsg;
-      const btn = document.getElementById("snake-overlay-btn");
-      if (btn) btn.textContent = dict.resumeBtn;
-      document.getElementById("snake-overlay").classList.remove("hidden");
-      synth.play("click");
-    } else if (isPaused) {
-      isPaused = false;
-      document.getElementById("snake-overlay").classList.add("hidden");
-      snakeState.running = true;
-      snakeInterval = setInterval(snakeTick, 35);
-      synth.play("click");
-    }
-  } else if (activeGame === "airhockey" && ahState) {
-    if (ahState.running) {
-      isPaused = true;
-      ahState.running = false;
-      cancelAnimationFrame(ahAnim);
-      document.getElementById("ah-overlay-msg").textContent = dict.pausedMsg;
-      const btn = document.getElementById("ah-overlay-btn");
-      if (btn) btn.textContent = dict.resumeBtn;
-      document.getElementById("ah-overlay").classList.remove("hidden");
-      synth.play("click");
-    } else if (isPaused) {
-      isPaused = false;
-      document.getElementById("ah-overlay").classList.add("hidden");
-      ahState.running = true;
-      lastAhTime = performance.now();
-      ahLoop();
-      synth.play("click");
-    }
-  }
-};
-
-// Single Player & Tournament State
-let isSinglePlayer = false;
-const rawScores = safeGetJSON("gamehub_scores", [0, 0]);
-let globalScores =
-  Array.isArray(rawScores) && rawScores.length === 2
-    ? [Math.max(0, Number(rawScores[0]) || 0), Math.max(0, Number(rawScores[1]) || 0)]
-    : [0, 0];
-
-window.filterGames = function (query) {
-  const q = String(query || "").toLowerCase().trim();
-  document.querySelectorAll(".game-card").forEach((card) => {
-    const text = card.textContent.toLowerCase();
-    card.style.display = text.includes(q) ? "flex" : "none";
-  });
-};
-
-window.changeMasterVolume = function (val) {
-  masterVolume = parseFloat(val) / 100;
-  const icon = document.getElementById("vol-icon");
-  if (icon) {
-    icon.textContent = masterVolume === 0 ? "🔇" : masterVolume < 0.5 ? "🔉" : "🔊";
-  }
-};
-
-// ── CPU AI Difficulty Level Manager ────────────────────────────
-let aiDifficulty = "medium"; // 'easy', 'medium', 'hard'
-
-window.setDifficulty = function (val) {
-  aiDifficulty = val;
-  synth.play("click");
-  document.querySelectorAll(".diff-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.diff === val);
-  });
-  const diffNames = { easy: "Easy", medium: "Medium", hard: "Master 👑" };
-  showToast(`🎯 CPU Level set to: ${diffNames[val] || val}`);
-};
-window.changeAIDifficulty = window.setDifficulty;
-
-// ── Player Profiles System ─────────────────────────────────────
-let editingProfileIdx = 1;
-const rawProfiles = safeGetJSON("gamehub_profiles", null);
-let profiles = {
-  1: {
-    name:
-      rawProfiles && rawProfiles[1] && typeof rawProfiles[1].name === "string"
-        ? rawProfiles[1].name.trim().slice(0, 12) || "Player 1"
-        : "Player 1",
-    avatar:
-      rawProfiles && rawProfiles[1] && typeof rawProfiles[1].avatar === "string"
-        ? rawProfiles[1].avatar.slice(0, 4)
-        : "👾",
-  },
-  2: {
-    name:
-      rawProfiles && rawProfiles[2] && typeof rawProfiles[2].name === "string"
-        ? rawProfiles[2].name.trim().slice(0, 12) || "Player 2"
-        : "Player 2",
-    avatar:
-      rawProfiles && rawProfiles[2] && typeof rawProfiles[2].avatar === "string"
-        ? rawProfiles[2].avatar.slice(0, 4)
-        : "🤖",
-  },
-};
-
-function getPlayerName(pNum) {
-  if (pNum === 1) return profiles[1].name || "Player 1";
-  return isSinglePlayer ? "CPU Bot" : profiles[2].name || "Player 2";
-}
-
-// Migrate legacy Polish names saved in browser's localStorage
-if (profiles[1] && profiles[1].name.toLowerCase().includes("gracz")) {
-  profiles[1].name = "Player 1";
-}
-if (profiles[2] && profiles[2].name.toLowerCase().includes("gracz")) {
-  profiles[2].name = "Player 2";
-}
-safeSetJSON("gamehub_profiles", profiles);
-
-function saveProfiles() {
-  safeSetJSON("gamehub_profiles", profiles);
-  updateProfilesUI();
-}
-
-function updateProfilesUI() {
-  const p1Name = document.getElementById("p1-name-display");
-  const p1Av = document.getElementById("p1-avatar-display");
-  const p2Name = document.getElementById("p2-name-display");
-  const p2Av = document.getElementById("p2-avatar-display");
-
-  if (p1Name) p1Name.textContent = profiles[1].name;
-  if (p1Av) p1Av.textContent = profiles[1].avatar;
-  if (p2Name) p2Name.textContent = isSinglePlayer ? "CPU Bot" : profiles[2].name;
-  if (p2Av) p2Av.textContent = isSinglePlayer ? "🤖" : profiles[2].avatar;
-
-  // Sync in-game player indicators
-  const tttP1 = document.getElementById("ttt-p1");
-  const tttP2 = document.getElementById("ttt-p2");
-  if (tttP1) tttP1.textContent = `${getPlayerName(1)} (X)`;
-  if (tttP2) tttP2.textContent = `${getPlayerName(2)} (O)`;
-
-  const c4P1 = document.getElementById("c4-p1i");
-  const c4P2 = document.getElementById("c4-p2i");
-  if (c4P1) c4P1.textContent = `${getPlayerName(1)} 🔴`;
-  if (c4P2) c4P2.textContent = `${getPlayerName(2)} 🔵`;
-
-  const chkP1 = document.getElementById("chk-p1");
-  const chkP2 = document.getElementById("chk-p2");
-  if (chkP1) chkP1.textContent = `⬛ ${getPlayerName(1)} (Dark)`;
-  if (chkP2) chkP2.textContent = `⬜ ${getPlayerName(2)} (Light)`;
-
-  const memoP1 = document.getElementById("memo-p1");
-  const memoP2 = document.getElementById("memo-p2");
-  if (memoP1) memoP1.textContent = getPlayerName(1);
-  if (memoP2) memoP2.textContent = getPlayerName(2);
-}
-
-window.openProfileModal = function (pIdx) {
-  synth.play("click");
-  editingProfileIdx = pIdx;
-  const modal = document.getElementById("profile-modal");
-  const title = document.getElementById("profile-modal-title");
-  const input = document.getElementById("profile-name-input");
-
-  if (title) title.textContent = `Edit Player ${pIdx} Profile`;
-  if (input) input.value = profiles[pIdx].name;
-
-  document.querySelectorAll(".avatar-opt").forEach((btn) => {
-    btn.classList.toggle("selected", btn.textContent === profiles[pIdx].avatar);
-  });
-
-  if (modal) {
-    modal.style.display = "flex";
-    setTimeout(() => modal.classList.add("active"), 10);
-  }
-};
-
-window.selectAvatar = function (emoji) {
-  synth.play("click");
-  profiles[editingProfileIdx].avatar = emoji;
-  document.querySelectorAll(".avatar-opt").forEach((btn) => {
-    btn.classList.toggle("selected", btn.textContent === emoji);
-  });
-};
-
-window.saveProfileEdit = function () {
-  synth.play("click");
-  const input = document.getElementById("profile-name-input");
-  if (input && input.value.trim().length > 0) {
-    profiles[editingProfileIdx].name = input.value.trim().substring(0, 12);
-  }
-  saveProfiles();
-  hideProfileModal();
-  showToast(`✅ Player ${editingProfileIdx} profile saved!`);
-};
-
-window.hideProfileModal = function () {
-  synth.play("click");
-  const modal = document.getElementById("profile-modal");
-  if (modal) {
-    modal.classList.remove("active");
-    setTimeout(() => (modal.style.display = "none"), 250);
-  }
-};
-
-// ── Achievements System ────────────────────────────────────────
-const ACHIEVEMENTS = [
-  { id: "first_win", name: "🏆 First Victory", desc: "Win any game in GameHub." },
-  { id: "master_bot", name: "🤖 Master Duelist", desc: "Defeat the CPU on Master level." },
-  { id: "pong_speed", name: "⚡ Lightning Fast", desc: "Score a point with speed boost active in Pong." },
-  { id: "snake_king", name: "🍎 Snake Ruler", desc: "Score 15+ points in Snake." },
-  { id: "sea_wolf", name: "⚓ Sea Wolf", desc: "Sink an enemy ship in Battleship." },
-  { id: "checkers_king", name: "👑 Royal Crown", desc: "Promote a piece to King in Checkers." },
-  { id: "hockey_pro", name: "🏒 Rink Champion", desc: "Score 5 points in Air Hockey." },
-  { id: "memo_pair", name: "🃏 Eagle Eye", desc: "Find 3 pairs in a row in Memo." },
-];
-
-const rawAch = safeGetJSON("gamehub_achievements", []);
-let unlockedAchievements = Array.isArray(rawAch)
-  ? rawAch.filter((id) => ACHIEVEMENTS.some((a) => a.id === id))
-  : [];
-
-function unlockAchievement(id) {
-  if (!unlockedAchievements.includes(id)) {
-    unlockedAchievements.push(id);
-    safeSetJSON("gamehub_achievements", unlockedAchievements);
-    updateAchievementsUI();
-    const ach = ACHIEVEMENTS.find((a) => a.id === id);
-    if (ach) {
-      synth.play("win");
-      launchConfetti();
-      showToast(`🏆 Achievement Unlocked: ${ach.name}!`);
-    }
-  }
-}
-
-function updateAchievementsUI() {
-  const badgeCount = document.getElementById("achievements-badge-count");
-  if (badgeCount) {
-    badgeCount.textContent = `${unlockedAchievements.length}/${ACHIEVEMENTS.length}`;
-  }
-}
-
-window.showAchievementsModal = function () {
-  synth.play("click");
-  const modal = document.getElementById("achievements-modal");
-  const grid = document.getElementById("achievements-grid");
-  if (!modal || !grid) return;
-
-  grid.textContent = "";
-  ACHIEVEMENTS.forEach((ach) => {
-    const isUnlocked = unlockedAchievements.includes(ach.id);
-    const card = document.createElement("div");
-    card.className = "achievement-card" + (isUnlocked ? " unlocked" : "");
-
-    const icon = document.createElement("div");
-    icon.className = "ach-icon";
-    icon.textContent = isUnlocked ? "🏆" : "🔒";
-
-    const info = document.createElement("div");
-    info.className = "ach-info";
-
-    const h4 = document.createElement("h4");
-    h4.textContent = ach.name;
-
-    const p = document.createElement("p");
-    p.textContent = ach.desc;
-
-    info.appendChild(h4);
-    info.appendChild(p);
-    card.appendChild(icon);
-    card.appendChild(info);
-    grid.appendChild(card);
-  });
-
-  modal.style.display = "flex";
-  setTimeout(() => modal.classList.add("active"), 10);
-};
-
-window.hideAchievementsModal = function () {
-  synth.play("click");
-  const modal = document.getElementById("achievements-modal");
-  if (modal) {
-    modal.classList.remove("active");
-    setTimeout(() => (modal.style.display = "none"), 250);
-  }
-};
-
-// ── Cyber Particle Canvas Background ───────────────────────────
-function initCyberParticles() {
-  const canvas = document.getElementById("cyber-particles");
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  let width = (canvas.width = window.innerWidth);
-  let height = (canvas.height = window.innerHeight);
-
-  window.addEventListener("resize", () => {
-    width = canvas.width = window.innerWidth;
-    height = canvas.height = window.innerHeight;
-  });
-
-  const particles = Array.from({ length: 45 }, () => ({
-    x: Math.random() * width,
-    y: Math.random() * height,
-    radius: Math.random() * 2 + 0.5,
-    vx: (Math.random() - 0.5) * 0.4,
-    vy: (Math.random() - 0.5) * 0.4,
-    alpha: Math.random() * 0.5 + 0.2,
-  }));
-
-  function animateParticles() {
-    ctx.clearRect(0, 0, width, height);
-    particles.forEach((p) => {
-      p.x += p.vx;
-      p.y += p.vy;
-      if (p.x < 0) p.x = width;
-      if (p.x > width) p.x = 0;
-      if (p.y < 0) p.y = height;
-      if (p.y > height) p.y = 0;
-
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(124, 58, 237, ${p.alpha})`;
-      ctx.shadowBlur = 8;
-      ctx.shadowColor = "#06b6d4";
-      ctx.fill();
-    });
-    requestAnimationFrame(animateParticles);
-  }
-  animateParticles();
-}
-
-function updateGlobalScoresUI() {
-  const el1 = document.getElementById("global-s1");
-  const el2 = document.getElementById("global-s2");
-  if (el1) el1.textContent = globalScores[0];
-  if (el2) el2.textContent = globalScores[1];
-}
-
-function addGlobalScore(playerIdx) {
-  if (playerIdx === 0 || playerIdx === 1) {
-    globalScores[playerIdx]++;
-    safeSetJSON("gamehub_scores", globalScores);
-    updateGlobalScoresUI();
-    unlockAchievement("first_win");
-    if (playerIdx === 0 && isSinglePlayer && aiDifficulty === "hard") {
-      unlockAchievement("master_bot");
-    }
-  }
-}
-
-function resetGlobalScores() {
-  globalScores = [0, 0];
-  safeSetJSON("gamehub_scores", globalScores);
-  updateGlobalScoresUI();
-  synth.play("score");
-  showToast("🏆 Tournament scores have been reset!");
-}
-
-function showToast(msg) {
-  const container = document.getElementById("toast-container");
-  if (!container) return;
-  const toast = document.createElement("div");
-  toast.className = "toast";
-  toast.textContent = msg;
-  container.appendChild(toast);
-  setTimeout(() => {
-    toast.classList.add("fade-out");
-    setTimeout(() => toast.remove(), 300);
-  }, 3000);
-}
-
-function updateAIToggleUI() {
-  const toggle = document.getElementById("ai-toggle");
-  const diffPicker = document.querySelector(".custom-diff-picker");
-  if (toggle) {
-    isSinglePlayer = toggle.checked;
-    if (diffPicker) {
-      if (isSinglePlayer) {
-        diffPicker.classList.remove("hidden-diff");
-      } else {
-        diffPicker.classList.add("hidden-diff");
-      }
-    }
-    updateProfilesUI();
-  }
-}
-
-document.addEventListener("DOMContentLoaded", () => {
-  updateGlobalScoresUI();
-  updateProfilesUI();
-  updateAchievementsUI();
-  updateAIToggleUI();
-  applyGameLang();
-  const unlockAudio = () => {
-    synth.init();
-    if (synth.ctx && synth.ctx.state === "suspended") synth.ctx.resume();
-  };
-  window.addEventListener("click", unlockAudio, { once: true });
-  window.addEventListener("touchstart", unlockAudio, { once: true });
-});
-
-function triggerShake(elementId) {
-  const el = document.getElementById(elementId);
-  if (!el) return;
-  el.classList.remove("shake");
-  void el.offsetWidth;
-  el.classList.add("shake");
-}
-
-const synth = {
-  ctx: null,
-  init() {
-    if (!this.ctx) {
-      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    }
-  },
-  play(type) {
-    if (!soundEnabled) return;
-    try {
-      this.init();
-      if (this.ctx.state === "suspended") {
-        this.ctx.resume();
-      }
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      const now = this.ctx.currentTime;
-      const vol = masterVolume;
-
-      if (type === "click") {
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(600, now);
-        osc.frequency.exponentialRampToValueAtTime(100, now + 0.1);
-        gain.gain.setValueAtTime(0.08 * vol, now);
-        gain.gain.linearRampToValueAtTime(0.01 * vol, now + 0.1);
-        osc.start(now);
-        osc.stop(now + 0.1);
-      } else if (type === "hit") {
-        const pitchVar = (Math.random() - 0.5) * 40;
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(150 + pitchVar, now);
-        osc.frequency.exponentialRampToValueAtTime(320 + pitchVar, now + 0.12);
-        gain.gain.setValueAtTime(0.12 * vol, now);
-        gain.gain.linearRampToValueAtTime(0.01 * vol, now + 0.12);
-        osc.start(now);
-        osc.stop(now + 0.12);
-      } else if (type === "score") {
-        const pitchVar = (Math.random() - 0.5) * 100;
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(450 + pitchVar, now);
-        osc.frequency.setValueAtTime(670 + pitchVar, now + 0.08);
-        osc.frequency.setValueAtTime(900 + pitchVar, now + 0.16);
-        gain.gain.setValueAtTime(0.08 * vol, now);
-        gain.gain.linearRampToValueAtTime(0.01 * vol, now + 0.25);
-        osc.start(now);
-        osc.stop(now + 0.25);
-      } else if (type === "win") {
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(261.63, now);
-        osc.frequency.setValueAtTime(329.63, now + 0.1);
-        osc.frequency.setValueAtTime(392.0, now + 0.2);
-        osc.frequency.setValueAtTime(523.25, now + 0.3);
-        gain.gain.setValueAtTime(0.06 * vol, now);
-        gain.gain.linearRampToValueAtTime(0.01 * vol, now + 0.65);
-        osc.start(now);
-        osc.stop(now + 0.65);
-      } else if (type === "draw" || type === "lose") {
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(220, now);
-        osc.frequency.linearRampToValueAtTime(80, now + 0.45);
-        gain.gain.setValueAtTime(0.08 * vol, now);
-        gain.gain.linearRampToValueAtTime(0.01 * vol, now + 0.45);
-        osc.start(now);
-        osc.stop(now + 0.45);
-      } else if (type === "countdown_beep") {
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(880, now);
-        osc.frequency.exponentialRampToValueAtTime(1100, now + 0.12);
-        gain.gain.setValueAtTime(0.15 * vol, now);
-        gain.gain.linearRampToValueAtTime(0.01 * vol, now + 0.15);
-        osc.start(now);
-        osc.stop(now + 0.15);
-      } else if (type === "countdown_go") {
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(523.25, now);
-        osc.frequency.setValueAtTime(659.25, now + 0.08);
-        osc.frequency.setValueAtTime(783.99, now + 0.16);
-        osc.frequency.setValueAtTime(1046.5, now + 0.24);
-        gain.gain.setValueAtTime(0.2 * vol, now);
-        gain.gain.linearRampToValueAtTime(0.01 * vol, now + 0.45);
-        osc.start(now);
-        osc.stop(now + 0.45);
-      }
-    } catch (e) {
-      console.warn("AudioContext blocked or failed", e);
-    }
-  },
-};
-
-// ── Countdown System ─────────────────────────────────────────
-let isCountdownRunning = false;
-let countdownTimerId = null;
-
-function cancelCountdown() {
-  if (countdownTimerId) {
-    clearTimeout(countdownTimerId);
-    countdownTimerId = null;
-  }
-  isCountdownRunning = false;
-  const overlay = document.getElementById("countdown-overlay");
-  if (overlay) {
-    overlay.classList.remove("active");
-    overlay.classList.add("hidden");
-  }
-}
-
-window.startCountdown = function (onComplete) {
-  if (isCountdownRunning) return;
-  isCountdownRunning = true;
-  const sid = gameSessionId;
-
-  const overlay = document.getElementById("countdown-overlay");
-  const numEl = document.getElementById("cd-number");
-  const subtextEl = document.getElementById("cd-subtext");
-  const p1Av = document.getElementById("cd-p1-avatar");
-  const p1Name = document.getElementById("cd-p1-name");
-  const p2Av = document.getElementById("cd-p2-avatar");
-  const p2Name = document.getElementById("cd-p2-name");
-
-  if (p1Av && p1Name) {
-    p1Av.textContent = profiles[1]?.avatar || "👾";
-    p1Name.textContent = profiles[1]?.name || "Player 1";
-  }
-  if (p2Av && p2Name) {
-    p2Av.textContent = isSinglePlayer ? "🤖" : (profiles[2]?.avatar || "🤖");
-    p2Name.textContent = isSinglePlayer ? "CPU Bot" : (profiles[2]?.name || "Player 2");
-  }
-
-  if (overlay) {
-    overlay.classList.remove("hidden");
-    requestAnimationFrame(() => overlay.classList.add("active"));
-  }
-
-  const steps = [
-    { text: "3", sub: "GET READY!", sound: "countdown_beep", isGo: false },
-    { text: "2", sub: "PLAYERS READY...", sound: "countdown_beep", isGo: false },
-    { text: "1", sub: "ON YOUR MARK...", sound: "countdown_beep", isGo: false },
-    { text: "START!", sub: "FIGHT FOR VICTORY! 🔥", sound: "countdown_go", isGo: true },
-  ];
-
-  let stepIdx = 0;
-
-  function runStep() {
-    if (sid !== gameSessionId) {
-      cancelCountdown();
-      return;
-    }
-    if (stepIdx >= steps.length) {
-      if (overlay) {
-        overlay.classList.remove("active");
-        setTimeout(() => overlay.classList.add("hidden"), 200);
-      }
-      isCountdownRunning = false;
-      countdownTimerId = null;
-      if (typeof onComplete === "function") onComplete();
-      return;
-    }
-
-    const cur = steps[stepIdx];
-    if (subtextEl) subtextEl.textContent = cur.sub;
-    if (numEl) {
-      numEl.textContent = cur.text;
-      numEl.className = "countdown-number " + (cur.isGo ? "go-pop" : "pop");
-    }
-
-    synth.play(cur.sound);
-
-    const duration = cur.isGo ? 450 : 700;
-    stepIdx++;
-    countdownTimerId = setTimeout(runStep, duration);
-  }
-
-  runStep();
-};
-
-// ── Confetti ─────────────────────────────────────────────────
-function launchConfetti() {
-  const c = document.getElementById("confetti-container");
-  c.innerHTML = "";
-  const colors = [
-    "#7c3aed",
-    "#06b6d4",
-    "#f59e0b",
-    "#ef4444",
-    "#4ade80",
-    "#f472b6",
-    "#a78bfa",
-  ];
-  for (let i = 0; i < 100; i++) {
-    const p = document.createElement("div");
-    p.className = "confetti-piece";
-    p.style.cssText = `left:${Math.random() * 100}%;background:${colors[i % colors.length]};width:${5 + Math.random() * 10}px;height:${5 + Math.random() * 10}px;border-radius:${Math.random() > 0.5 ? "50%" : "3px"};animation-delay:${Math.random() * 0.8}s;animation-duration:${1.5 + Math.random() * 2}s;`;
-    c.appendChild(p);
-  }
-  setTimeout(() => (c.innerHTML = ""), 5000);
-}
-
-// ── Navigation & Control Panel ───────────────────────────────
-function launchGame(name) {
-  gameSessionId++;
-  isPaused = false;
-  cancelCountdown();
-  pongStop();
-  snakeStop();
-  ahStop();
-  const bsOverlay = document.getElementById("bs-turn-overlay");
-  if (bsOverlay) bsOverlay.classList.add("hidden");
-
-  const current = document.querySelector(".screen.active");
-  if (current) {
-    current.classList.add("fade-out");
-    setTimeout(() => {
-      current.classList.remove("active", "fade-out");
-      document.getElementById(name + "-screen").classList.add("active");
-    }, 280);
-  } else {
-    document.getElementById(name + "-screen").classList.add("active");
-  }
-
-  activeGame = name;
-  updateProfilesUI();
-
-  if (name === "tictactoe") tttInit();
-  if (name === "pong") pongInit();
-  if (name === "connect4") c4Init();
-  if (name === "snake") snakeInit();
-  if (name === "battleship") bsInit();
-  if (name === "checkers") chkInit();
-  if (name === "airhockey") ahInit();
-  if (name === "memo") memoInit();
-}
-
-function goBack() {
-  synth.play("click");
-  gameSessionId++;
-  isPaused = false;
-  cancelCountdown();
-  const bsOverlay = document.getElementById("bs-turn-overlay");
-  if (bsOverlay) bsOverlay.classList.add("hidden");
-
-  const current = document.querySelector(".screen.active");
-  if (current) {
-    current.classList.add("fade-out");
-    setTimeout(() => {
-      current.classList.remove("active", "fade-out");
-      document.getElementById("menu-screen").classList.add("active");
-    }, 280);
-  } else {
-    document.getElementById("menu-screen").classList.add("active");
-  }
-  pongStop();
-  snakeStop();
-  ahStop();
-  activeGame = "";
-}
-
-function quickSwitchGame(name) {
-  if (!name) return;
-  synth.play("click");
-  launchGame(name);
-}
-
-function restartCurrentGame() {
-  if (!activeGame) return;
-  synth.play("click");
-  gameSessionId++;
-  isPaused = false;
-  cancelCountdown();
-  if (activeGame === "tictactoe") tttReset();
-  if (activeGame === "pong") pongInit();
-  if (activeGame === "connect4") c4Reset();
-  if (activeGame === "snake") snakeInit();
-  if (activeGame === "battleship") bsReset();
-  if (activeGame === "checkers") chkReset();
-  if (activeGame === "airhockey") ahInit();
-  if (activeGame === "memo") memoReset();
-}
-
-function toggleSound() {
-  soundEnabled = !soundEnabled;
-  document.querySelectorAll(".sound-toggle").forEach((btn) => {
-    btn.textContent = soundEnabled ? "🔊" : "🔇";
-    btn.title = soundEnabled ? "Sound: On" : "Sound: Muted";
-  });
-  synth.play("click");
-}
-
-function toggleAI() {
-  updateAIToggleUI();
-  showToast(
-    isSinglePlayer
-      ? "🤖 1 Player Mode enabled!"
-      : "👥 2 Player Mode enabled!",
-  );
-  synth.play("click");
-  restartCurrentGame();
-}
-
-function toggleFullscreen() {
-  synth.play("click");
-  if (!document.fullscreenElement) {
-    document.documentElement.requestFullscreen().catch((err) => {
-      console.log(`Error attempting to enable fullscreen: ${err.message}`);
-    });
-  } else {
-    document.exitFullscreen();
-  }
-}
-
-const keyStateMap = {};
-function triggerKey(key) {
-  keyStateMap[key] = true;
-  if (activeGame === "snake") snakeKey({ key, preventDefault: () => {} });
-  if (activeGame === "pong") pongKey({ key, preventDefault: () => {} });
-  if (activeGame === "airhockey") ahKey({ key, preventDefault: () => {} });
-}
-function releaseKey(key) {
-  keyStateMap[key] = false;
-  if (activeGame === "snake") {
-    if (snakeState && snakeState.s1) snakeState.s1.inputLocked = false;
-    if (snakeState && snakeState.s2) snakeState.s2.inputLocked = false;
-  }
-  if (activeGame === "pong") pongKeyUp({ key, preventDefault: () => {} });
-  if (activeGame === "airhockey") ahKeyUp({ key, preventDefault: () => {} });
-}
-
-function setupTouchZones() {
-  const setupZone = (id, pId, gameObj) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.addEventListener(
-      "touchmove",
-      (e) => {
-        e.preventDefault();
-        const st = gameObj === "pongState" ? pongState : ahState;
-        if (!st || !st.running) return;
-        const touch = e.targetTouches[0];
-        if (!touch) return;
-        const canvas = document.getElementById(
-          gameObj === "pongState" ? "pong-canvas" : "ah-canvas",
-        );
-        const rect = canvas.getBoundingClientRect();
-        const scaleY = canvas.height / rect.height;
-        const y = (touch.clientY - rect.top) * scaleY;
-        const scaleX = canvas.width / rect.width;
-        const x = (touch.clientX - rect.left) * scaleX;
-
-        if (gameObj === "pongState") {
-          const p = pId === 1 ? st.p1 : st.p2;
-          p.y = Math.min(Math.max(0, y - p.padH / 2), st.H - p.padH);
-        } else if (gameObj === "ahState") {
-          const m = pId === 1 ? st.m1 : st.m2;
-          m.y = Math.min(Math.max(m.r, y), st.H - m.r);
-          if (pId === 1) {
-            m.x = Math.min(Math.max(m.r, x), st.W / 2 - m.r);
-          } else {
-            m.x = Math.min(Math.max(st.W / 2 + m.r, x), st.W - m.r);
-          }
-        }
-      },
-      { passive: false },
-    );
-  };
-  setupZone("pong-zone-1", 1, "pongState");
-  setupZone("pong-zone-2", 2, "pongState");
-  setupZone("ah-zone-1", 1, "ahState");
-  setupZone("ah-zone-2", 2, "ahState");
-}
-document.addEventListener("DOMContentLoaded", setupTouchZones);
-
-let currentTutorialGame = "tictactoe";
-let currentTutorialTab = "rules";
-
-const TUTORIAL_DATA = {
-  tictactoe: {
-    title: "⭕ Tic-Tac-Toe",
-    rules: `
-      <p><b>Tic-Tac-Toe</b> is a classic duel of wits on a 3x3 grid.</p>
-      <ul>
-        <li>Players take turns placing their marks (<b>Player 1: X</b>, <b>Player 2 / CPU: O</b>).</li>
-        <li>The first player to align <b>3 of their marks</b> horizontally, vertically, or diagonally wins.</li>
-        <li>If all 9 cells are filled with no line formed, the match ends in a <b>Draw</b>.</li>
-      </ul>
-    `,
-    controls: `
-      <p><b>Mouse / Touchscreen:</b></p>
-      <ul>
-        <li>Click or tap any empty cell on the 3x3 board.</li>
-      </ul>
-      <p><b>1 Player Mode:</b> Toggle <code>1 Player (CPU)</code> in the top navigation to play against the bot!</p>
-    `,
-    tips: `
-      <ul>
-        <li>💡 <b>Claim the center:</b> The center cell participates in 4 winning lines!</li>
-        <li>💡 <b>Target corners:</b> Corners allow creating double-threat setups (forks).</li>
-        <li>💡 <b>Defense:</b> If opponent has 2 marks in a line, block the third cell immediately.</li>
-      </ul>
-    `
-  },
-  pong: {
-    title: "🏓 Pong ⚡",
-    rules: `
-      <p><b>Pong ⚡</b> is an arcade classic with fast physics and unique power-ups.</p>
-      <ul>
-        <li>Bounce the ball with your paddle. Score a point whenever the opponent misses.</li>
-        <li>First player to score <b>7 points</b> wins the match.</li>
-        <li>Special power-up items spawn in the arena:
-          <ul>
-            <li>⚡ <b>Speed Bolt</b> – speeds up ball movement.</li>
-            <li>🔷 <b>Blue Diamond</b> – extends your paddle length.</li>
-            <li>💊 <b>Pill</b> – shrinks opponent's paddle.</li>
-          </ul>
-        </li>
-      </ul>
-    `,
-    controls: `
-      <ul>
-        <li><b>🟦 Player 1 (Left):</b> <kbd>W</kbd> (Up) / <kbd>S</kbd> (Down) or left touch zone.</li>
-        <li><b>🟥 Player 2 (Right):</b> <kbd>↑</kbd> (Up) / <kbd>↓</kbd> (Down) or right touch zone.</li>
-      </ul>
-    `,
-    tips: `
-      <ul>
-        <li>💡 <b>Hit on the move:</b> Moving the paddle at the moment of impact adds extra spin and speed to the ball.</li>
-        <li>💡 <b>Catch Power-ups:</b> Hit blue diamonds 🔷 to make defense easier!</li>
-      </ul>
-    `
-  },
-  connect4: {
-    title: "🔴 Connect 4",
-    rules: `
-      <p><b>Connect 4</b> is a tactical gravity grid strategy game.</p>
-      <ul>
-        <li>Players take turns dropping colored chips into 7 columns (<b>🔴 Player 1</b>, <b>🔵 Player 2 / CPU</b>).</li>
-        <li>The chip falls to the lowest available space within the column.</li>
-        <li>First to connect <b>4 chips of their color in a row</b> (horizontally, vertically, or diagonally) wins!</li>
-      </ul>
-    `,
-    controls: `
-      <ul>
-        <li><b>Mouse / Touch:</b> Click any column or top drop button to insert a chip.</li>
-      </ul>
-    `,
-    tips: `
-      <ul>
-        <li>💡 <b>Control the Center:</b> The middle column provides the highest number of potential 4-in-a-row lines.</li>
-        <li>💡 <b>Double Threat:</b> Set up a position with 2 open winning moves simultaneously!</li>
-      </ul>
-    `
-  },
-  snake: {
-    title: "🐍 Snake (2-Player Arena)",
-    rules: `
-      <p><b>2-Player Snake</b> is a fast-paced battle on a shared arena grid.</p>
-      <ul>
-        <li>Colliding with walls, your own body, or your opponent's body causes elimination.</li>
-        <li>Collect items spawning on the grid:
-          <ul>
-            <li>🍎 <b>Apple:</b> +1 Point & snake growth.</li>
-            <li>⭐ <b>Star:</b> +3 Points.</li>
-            <li>⚡ <b>Speed Bolt:</b> Temporary turbo boost.</li>
-            <li>🛡 <b>Shield:</b> Invincibility for 5 seconds.</li>
-          </ul>
-        </li>
-      </ul>
-    `,
-    controls: `
-      <ul>
-        <li><b>🟢 Player 1 (Green):</b> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or left D-Pad.</li>
-        <li><b>🟣 Player 2 (Purple):</b> <kbd>↑</kbd> <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd> or right D-Pad.</li>
-      </ul>
-    `,
-    tips: `
-      <ul>
-        <li>💡 <b>Trap Opponents:</b> Use turbo boost ⚡ to cut off your opponent's escape path!</li>
-        <li>💡 <b>Shield Safety:</b> With active shield 🛡, you can pass through the enemy snake body unharmed.</li>
-      </ul>
-    `
-  },
-  battleship: {
-    title: "⚓ Battleship",
-    rules: `
-      <p><b>Battleship</b> is a classic naval warfare game with hidden grids.</p>
-      <ul>
-        <li><b>Deployment Phase:</b> Position 5 warships on your grid. Ships cannot overlap or touch!</li>
-        <li><b>Battle Phase:</b> Take turns firing at the opponent's hidden grid.</li>
-        <li>A Hit (💥) awards an <b>extra shot</b>! A Miss (💧) passes the turn to your rival.</li>
-        <li>First player to sink all 5 enemy ships wins.</li>
-      </ul>
-    `,
-    controls: `
-      <ul>
-        <li><b>Deployment:</b> Click grid cells to place ships. Click <b>↔ Horizontal</b> to toggle orientation. Click <b>🎲 Random</b> to auto-place.</li>
-        <li><b>Firing:</b> Click any unshot cell on the enemy target grid.</li>
-      </ul>
-    `,
-    tips: `
-      <ul>
-        <li>💡 <b>Checkerboard Pattern:</b> Fire at 2-cell intervals to locate large ships quickly!</li>
-        <li>💡 <b>Target Surroundings:</b> After a hit, test all 4 adjacent cells (Up, Down, Left, Right).</li>
-      </ul>
-    `
-  },
-  checkers: {
-    title: "♟️ Checkers",
-    rules: `
-      <p><b>Checkers</b> is a classic board game played on dark squares of an 8x8 grid.</p>
-      <ul>
-        <li>Pieces move diagonally forward 1 step onto dark cells.</li>
-        <li><b>Jumping is mandatory!</b> Jump over enemy pieces to capture them.</li>
-        <li>Reaching the enemy baseline promotes your piece to a <b>King ♛</b>, which moves forward and backward.</li>
-        <li>First player to eliminate all opponent pieces wins.</li>
-      </ul>
-    `,
-    controls: `
-      <ul>
-        <li><b>Mouse / Touch:</b> Click your piece, then click a highlighted destination cell.</li>
-      </ul>
-    `,
-    tips: `
-      <ul>
-        <li>💡 <b>Multi-Jumps:</b> After a jump, always check for consecutive jump opportunities!</li>
-        <li>💡 <b>Promote Kings:</b> Push pieces towards the back row to create Kings early.</li>
-      </ul>
-    `
-  },
-  airhockey: {
-    title: "🏒 Air Hockey",
-    rules: `
-      <p><b>Air Hockey</b> is a fast high-tempo puck battle on an ice rink.</p>
-      <ul>
-        <li>Strike the puck with your mallet to score goals into the opponent's net.</li>
-        <li>First player to score <b>7 goals</b> wins the match.</li>
-      </ul>
-    `,
-    controls: `
-      <ul>
-        <li><b>🔵 Player 1 (Blue):</b> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or drag left side.</li>
-        <li><b>🔴 Player 2 (Red):</b> <kbd>↑</kbd> <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd> or drag right side.</li>
-      </ul>
-    `,
-    tips: `
-      <ul>
-        <li>💡 <b>Snap Shot:</b> Flicking your mallet forward right at impact launches the puck at high velocity!</li>
-      </ul>
-    `
-  },
-  memo: {
-    title: "🃏 Memo (Emoji Memory)",
-    rules: `
-      <p><b>Memo</b> tests visual memory and concentration.</p>
-      <ul>
-        <li>Flip 2 cards per turn. Finding a matching pair awards +1 point and an <b>extra turn</b>.</li>
-        <li>Player with the most pairs after all cards are cleared wins the game.</li>
-      </ul>
-    `,
-    controls: `
-      <ul>
-        <li><b>Mouse / Touch:</b> Click any face-down card to reveal it.</li>
-      </ul>
-    `,
-    tips: `
-      <ul>
-        <li>💡 <b>Track Revealed Cards:</b> Pay close attention during your opponent's turn to memorize card locations!</li>
-      </ul>
-    `
-  }
-};
-
-window.showRules = function(gameKey) {
-  synth.play("click");
-  const modal = document.getElementById("rules-modal");
-  if (!modal) return;
-
-  if (gameKey && TUTORIAL_DATA[gameKey]) {
-    currentTutorialGame = gameKey;
-  } else if (activeGame && TUTORIAL_DATA[activeGame]) {
-    currentTutorialGame = activeGame;
-  } else {
-    currentTutorialGame = "tictactoe";
-  }
-
-  const selector = document.getElementById("tutorial-game-select");
-  if (selector) selector.value = currentTutorialGame;
-
-  renderTutorialContent();
-
-  modal.style.display = "flex";
-  setTimeout(() => modal.classList.add("active"), 10);
-};
-
-window.switchTutorialTab = function(tabName) {
-  synth.play("click");
-  currentTutorialTab = tabName;
-  renderTutorialContent();
-};
-
-function renderTutorialContent() {
-  const data = TUTORIAL_DATA[currentTutorialGame] || TUTORIAL_DATA["tictactoe"];
-  const title = document.getElementById("modal-game-title");
-  if (title) title.textContent = `Tutorial: ${data.title}`;
-
-  const tabs = ["rules", "controls", "tips"];
-  tabs.forEach((t) => {
-    const btn = document.getElementById(`tab-btn-${t}`);
-    const pane = document.getElementById(`tab-pane-${t}`);
-    if (btn) btn.classList.toggle("active", t === currentTutorialTab);
-    if (pane) {
-      pane.classList.toggle("hidden", t !== currentTutorialTab);
-      if (t === currentTutorialTab) {
-        pane.innerHTML = data[t] || "<p>No data available.</p>";
-      }
-    }
-  });
-}
-
-window.hideRules = function() {
-  synth.play("click");
-  const modal = document.getElementById("rules-modal");
-  if (!modal) return;
-  modal.classList.remove("active");
-  setTimeout(() => (modal.style.display = "none"), 250);
-};
+/* Osiem gier GameHub. Gracz 1 jest zawsze niebieski, gracz 2 czerwony. */
+const P1_COLOR = "#2b62a8";
+const P2_COLOR = "#cf4f2e";
+const TABLE_COLOR = "#3f7a5c"; // stół do ping-ponga
+const GRASS_COLORS = ["#a9c77f", "#a1c077"];
+const ICE_COLOR = "#eaf3f6";
 
 /* ====================================================================
    1. TIC-TAC-TOE
@@ -1235,12 +29,12 @@ function tttInit() {
   tttOver = false;
   updateTTTStatus();
   renderTTTBoard();
-  document.getElementById("ttt-s1").textContent = tttScores[0];
-  document.getElementById("ttt-sd").textContent = tttScores[1];
-  document.getElementById("ttt-s2").textContent = tttScores[2];
+  $("ttt-s1").textContent = tttScores[0];
+  $("ttt-sd").textContent = tttScores[1];
+  $("ttt-s2").textContent = tttScores[2];
 }
 function renderTTTBoard(winCells = []) {
-  const el = document.getElementById("ttt-board");
+  const el = $("ttt-board");
   el.innerHTML = "";
   tttBoard.forEach((val, i) => {
     const cell = document.createElement("div");
@@ -1258,11 +52,9 @@ function renderTTTBoard(winCells = []) {
     }
     el.appendChild(cell);
   });
-  document
-    .getElementById("ttt-p1")
+  $("ttt-p1")
     .classList.toggle("active", tttCurrent === "X" && !tttOver);
-  document
-    .getElementById("ttt-p2")
+  $("ttt-p2")
     .classList.toggle("active", tttCurrent === "O" && !tttOver);
 }
 function tttPlay(i) {
@@ -1275,22 +67,20 @@ function tttPlay(i) {
     tttOver = true;
     const idx = tttCurrent === "X" ? 0 : 2;
     tttScores[idx]++;
-    addGlobalScore(idx === 0 ? 0 : 1);
-    document.getElementById(
+    $(
       tttCurrent === "X" ? "ttt-s1" : "ttt-s2",
     ).textContent = tttScores[idx];
-    document.getElementById("ttt-status").textContent =
-      `🏆 ${getPlayerName(tttCurrent === "X" ? 1 : 2)} (${tttCurrent}) Wins!`;
+    $("ttt-status").textContent =
+      t("wins", getPlayerName(tttCurrent === "X" ? 1 : 2));
     renderTTTBoard(w);
-    launchConfetti();
-    synth.play("win");
+    finishGame(tttCurrent === "X" ? 1 : 2);
     return;
   }
   if (tttBoard.every(Boolean)) {
     tttOver = true;
     tttScores[1]++;
-    document.getElementById("ttt-sd").textContent = tttScores[1];
-    document.getElementById("ttt-status").textContent = "🤝 It's a Draw!";
+    $("ttt-sd").textContent = tttScores[1];
+    $("ttt-status").textContent = t("draw");
     renderTTTBoard();
     synth.play("draw");
     return;
@@ -1399,8 +189,8 @@ function tttCheckWinner(board) {
   return null;
 }
 function updateTTTStatus() {
-  document.getElementById("ttt-status").textContent =
-    `${getPlayerName(tttCurrent === "X" ? 1 : 2)}'s Turn (${tttCurrent})`;
+  $("ttt-status").textContent =
+    `${t("turn", getPlayerName(tttCurrent === "X" ? 1 : 2))} (${tttCurrent})`;
 }
 function tttReset() {
   gameSessionId++;
@@ -1410,19 +200,15 @@ function tttReset() {
 /* ====================================================================
    2. PONG  (+ particles, power-ups, ball trail)
    ==================================================================== */
-let pongAnim,
-  pongState,
+let pongState,
   pongParticles = [];
 
 function pongInit() {
-  document.getElementById("pong-overlay").classList.remove("hidden");
-  document.getElementById("pong-overlay-msg").textContent = "Ready for Pong?";
-  const btn = document.getElementById("pong-overlay-btn");
-  if (btn) btn.textContent = "▶ Continue (Space)";
+  showOverlay("pong", t("pongIntro"), t("start"));
   pongStop();
   pongParticles = [];
-  document.getElementById("pong-s1").textContent = 0;
-  document.getElementById("pong-s2").textContent = 0;
+  $("pong-s1").textContent = 0;
+  $("pong-s2").textContent = 0;
   pongState = {
     ball: { x: 400, y: 225, vx: 0, vy: 0, r: 10, trail: [] },
     p1: { y: 175, score: 0, padH: 100 },
@@ -1448,8 +234,8 @@ function executePongStart() {
   if (st.p1.score >= 7 || st.p2.score >= 7) {
     st.p1.score = 0;
     st.p2.score = 0;
-    document.getElementById("pong-s1").textContent = 0;
-    document.getElementById("pong-s2").textContent = 0;
+    $("pong-s1").textContent = 0;
+    $("pong-s2").textContent = 0;
   }
 
   st.p1.padH = 100;
@@ -1472,46 +258,28 @@ function executePongStart() {
   document.removeEventListener("keyup", pongKeyUp);
   document.addEventListener("keydown", pongKey);
   document.addEventListener("keyup", pongKeyUp);
-  lastPongTime = performance.now();
-  pongLoop();
-  synth.play("click");
+  runLoop(st, pongUpdate, pongDraw);
 }
 
 function pongStart() {
-  if (isPaused && activeGame === "pong") {
-    togglePause();
-    return;
-  }
-  const overlay = document.getElementById("pong-overlay");
-  if (overlay && !overlay.classList.contains("hidden")) {
-    overlay.classList.add("hidden");
-  }
+  hideOverlay("pong");
   startCountdown(executePongStart);
 }
+/** Litery zawsze małe, żeby Shift lub Caps Lock nie „zaciął” klawisza. */
+const keyName = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
 function pongKey(e) {
-  if (pongState) pongState.keys[e.key] = true;
+  if (pongState) pongState.keys[keyName(e)] = true;
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key))
     e.preventDefault();
 }
 function pongKeyUp(e) {
-  if (pongState) pongState.keys[e.key] = false;
-}
-function pongLoop(timestamp) {
-  if (!pongState?.running) return;
-  pongAnim = requestAnimationFrame(pongLoop);
-  if (!timestamp) timestamp = performance.now();
-  const elapsed = timestamp - lastPongTime;
-  if (elapsed >= fpsInterval) {
-    lastPongTime = timestamp - (elapsed % fpsInterval);
-    pongUpdate();
-    pongDraw();
-  }
+  if (pongState) pongState.keys[keyName(e)] = false;
 }
 function pongUpdate() {
   const st = pongState,
     ks = st.keys;
-  if (ks["w"] || ks["W"]) st.p1.y = Math.max(0, st.p1.y - st.SPEED);
-  if (ks["s"] || ks["S"])
+  if (ks["w"]) st.p1.y = Math.max(0, st.p1.y - st.SPEED);
+  if (ks["s"])
     st.p1.y = Math.min(st.H - st.p1.padH, st.p1.y + st.SPEED);
 
   if (isSinglePlayer) {
@@ -1572,14 +340,14 @@ function pongUpdate() {
     st.ball.x = st.PAD_W + 20 + st.ball.r;
     const rel = (st.ball.y - (st.p1.y + st.p1.padH / 2)) / (st.p1.padH / 2);
     let paddleVy = 0;
-    if (ks["w"] || ks["W"]) paddleVy = -2;
-    if (ks["s"] || ks["S"]) paddleVy = 2;
+    if (ks["w"]) paddleVy = -2;
+    if (ks["s"]) paddleVy = 2;
     st.lastHitBy = 1;
     st.ball.vx = Math.min(Math.abs(st.ball.vx) * 1.05, 12);
     st.ball.vy = rel * 6 + paddleVy;
-    pongAddPart(st.ball.x, st.ball.y, "#7c3aed");
+    pongAddPart(st.ball.x, st.ball.y, P1_COLOR);
     synth.play("hit");
-    if (Math.abs(st.ball.vx) > 9) triggerShake("pong-screen");
+    if (Math.abs(st.ball.vx) > 9) triggerShake("pong-arena");
   }
   if (
     st.ball.vx > 0 &&
@@ -1590,14 +358,14 @@ function pongUpdate() {
     st.ball.x = st.W - st.PAD_W - 20 - st.ball.r;
     const rel = (st.ball.y - (st.p2.y + st.p2.padH / 2)) / (st.p2.padH / 2);
     let paddleVy = 0;
-    if (ks["ArrowUp"]) paddleVy = -2;
-    if (ks["ArrowDown"]) paddleVy = 2;
+    if (!isSinglePlayer && ks["ArrowUp"]) paddleVy = -2;
+    if (!isSinglePlayer && ks["ArrowDown"]) paddleVy = 2;
     st.lastHitBy = 2;
     st.ball.vx = -Math.min(Math.abs(st.ball.vx) * 1.05, 12);
     st.ball.vy = rel * 6 + paddleVy;
-    pongAddPart(st.ball.x, st.ball.y, "#f59e0b");
+    pongAddPart(st.ball.x, st.ball.y, P2_COLOR);
     synth.play("hit");
-    if (Math.abs(st.ball.vx) > 9) triggerShake("pong-screen");
+    if (Math.abs(st.ball.vx) > 9) triggerShake("pong-arena");
   }
 
   // power-ups
@@ -1607,7 +375,7 @@ function pongUpdate() {
     const types = [
       { e: "⚡", ef: "speed", c: "#facc15" },
       { e: "🔷", ef: "grow", c: "#06b6d4" },
-      { e: "💊", ef: "shrink", c: "#7c3aed" },
+      { e: "💊", ef: "shrink", c: "#ef6f8f" },
     ];
     const t = types[Math.floor(Math.random() * types.length)];
     st.powerups.push({
@@ -1663,13 +431,13 @@ function pongUpdate() {
 
   if (st.ball.x + st.ball.r < 0) {
     st.p2.score++;
-    document.getElementById("pong-s2").textContent = st.p2.score;
-    pongScored();
+    $("pong-s2").textContent = st.p2.score;
+    pongScored(2);
   } else if (st.ball.x - st.ball.r > st.W) {
     st.p1.score++;
-    document.getElementById("pong-s1").textContent = st.p1.score;
+    $("pong-s1").textContent = st.p1.score;
     if (st.speedBoostActive) unlockAchievement("pong_speed");
-    pongScored();
+    pongScored(1);
   }
 }
 function pongAddPart(x, y, color) {
@@ -1687,51 +455,39 @@ function pongAddPart(x, y, color) {
     });
   }
 }
-function pongScored() {
+function pongScored(scorer) {
   const st = pongState;
   st.running = false;
-  cancelAnimationFrame(pongAnim);
   document.removeEventListener("keydown", pongKey);
   document.removeEventListener("keyup", pongKeyUp);
   if (st.p1.score >= 7 || st.p2.score >= 7) {
-    synth.play("win");
-    document.getElementById("pong-overlay").classList.remove("hidden");
-    document.getElementById("pong-overlay-msg").textContent =
-      `🏆 ${getPlayerName(st.p1.score >= 7 ? 1 : 2)} Wins!`;
-    const btn = document.getElementById("pong-overlay-btn");
-    if (btn) btn.textContent = "▶ Play Again (Space)";
-    addGlobalScore(st.p1.score >= 7 ? 0 : 1);
-    launchConfetti();
+    const winner = st.p1.score >= 7 ? 1 : 2;
+    showOverlay("pong", t("wins", getPlayerName(winner)), t("again"));
+    finishGame(winner);
   } else {
     synth.play("score");
     st.powerups = [];
-    document.getElementById("pong-overlay").classList.remove("hidden");
-    document.getElementById("pong-overlay-msg").textContent =
-      "Point scored! Continue?";
-    const btn = document.getElementById("pong-overlay-btn");
-    if (btn) btn.textContent = "▶ Continue (Space)";
+    showOverlay("pong", t("point", getPlayerName(scorer)), t("next"));
   }
+}
+function drawTable(ctx, w, h) {
+  ctx.fillStyle = TABLE_COLOR;
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = "#f4f6f3";
+  ctx.fillRect(0, 0, w, 5);
+  ctx.fillRect(0, h - 5, w, 5);
+  ctx.fillRect(0, h / 2 - 1, w, 2);
+  ctx.fillRect(w / 2 - 2, 0, 4, h);
 }
 function pongDraw() {
   const st = pongState,
-    canvas = document.getElementById("pong-canvas"),
-    ctx = canvas.getContext("2d");
-  if (!st || !canvas) return;
-  ctx.fillStyle = "#121317";
-  ctx.fillRect(0, 0, st.W, st.H);
-  ctx.setLineDash([10, 10]);
-  ctx.strokeStyle = "rgba(255,255,255,0.1)";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(st.W / 2, 0);
-  ctx.lineTo(st.W / 2, st.H);
-  ctx.stroke();
-  ctx.setLineDash([]);
+    ctx = $("pong-canvas").getContext("2d");
+  drawTable(ctx, st.W, st.H);
 
   st.ball.trail.forEach((t, i) => {
     const a = (i / st.ball.trail.length) * 0.3,
       r = st.ball.r * (i / st.ball.trail.length) * 0.8;
-    ctx.fillStyle = `rgba(124,58,237,${a})`;
+    ctx.fillStyle = `rgba(255,255,255,${a})`;
     ctx.beginPath();
     ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
     ctx.fill();
@@ -1745,8 +501,6 @@ function pongDraw() {
     ctx.font = "22px serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.shadowColor = pu.c;
-    ctx.shadowBlur = 15;
     ctx.fillText(pu.e, 0, 0);
     ctx.restore();
   });
@@ -1760,42 +514,19 @@ function pongDraw() {
   });
   ctx.globalAlpha = 1;
 
-  const g1 = ctx.createLinearGradient(0, st.p1.y, 0, st.p1.y + st.p1.padH);
-  g1.addColorStop(0, "#7c3aed");
-  g1.addColorStop(1, "#06b6d4");
-  ctx.fillStyle = g1;
-  ctx.shadowColor = "#7c3aed";
-  ctx.shadowBlur = 15;
-  roundRect(ctx, 20, st.p1.y, st.PAD_W, st.p1.padH, 7);
-  const g2 = ctx.createLinearGradient(0, st.p2.y, 0, st.p2.y + st.p2.padH);
-  g2.addColorStop(0, "#f59e0b");
-  g2.addColorStop(1, "#ef4444");
-  ctx.fillStyle = g2;
-  ctx.shadowColor = "#f59e0b";
-  roundRect(ctx, st.W - 20 - st.PAD_W, st.p2.y, st.PAD_W, st.p2.padH, 7);
-  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 2;
+  ctx.fillStyle = P1_COLOR;
+  roundRect(ctx, 20, st.p1.y, st.PAD_W, st.p1.padH, 4);
+  ctx.stroke();
+  ctx.fillStyle = P2_COLOR;
+  roundRect(ctx, st.W - 20 - st.PAD_W, st.p2.y, st.PAD_W, st.p2.padH, 4);
+  ctx.stroke();
 
-  const grd = ctx.createRadialGradient(
-    st.ball.x,
-    st.ball.y,
-    1,
-    st.ball.x,
-    st.ball.y,
-    st.ball.r * 3,
-  );
-  grd.addColorStop(0, "rgba(255,255,255,.9)");
-  grd.addColorStop(1, "rgba(124,58,237,0)");
-  ctx.fillStyle = grd;
-  ctx.beginPath();
-  ctx.arc(st.ball.x, st.ball.y, st.ball.r * 3, 0, Math.PI * 2);
-  ctx.fill();
   ctx.fillStyle = "#fff";
-  ctx.shadowColor = "#fff";
-  ctx.shadowBlur = 10;
   ctx.beginPath();
   ctx.arc(st.ball.x, st.ball.y, st.ball.r, 0, Math.PI * 2);
   ctx.fill();
-  ctx.shadowBlur = 0;
 }
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -1812,7 +543,7 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.fill();
 }
 function pongStop() {
-  if (pongAnim) cancelAnimationFrame(pongAnim);
+  if (pongState) pongState.running = false;
   document.removeEventListener("keydown", pongKey);
   document.removeEventListener("keyup", pongKeyUp);
 }
@@ -1830,18 +561,19 @@ function c4Init() {
   c4Current = 1;
   c4Over = false;
   c4Anim = false;
-  document.getElementById("c4-status").textContent = `${getPlayerName(1)}'s Turn 🔴`;
-  document.getElementById("c4-s1").textContent = c4Scores[0];
-  document.getElementById("c4-s2").textContent = c4Scores[1];
+  $("c4-status").textContent = t("turn", getPlayerName(1));
+  $("c4-s1").textContent = c4Scores[0];
+  $("c4-s2").textContent = c4Scores[1];
   renderC4();
 }
 function renderC4(ar = -1, ac = -1) {
-  const btnEl = document.getElementById("c4-col-btns");
+  const btnEl = $("c4-col-btns");
   btnEl.innerHTML = "";
   for (let c = 0; c < 7; c++) {
     const b = document.createElement("button");
     b.className = "c4-col-btn";
-    b.textContent = c4Current === 1 ? "🔴" : "🔵";
+    b.classList.add(c4Current === 1 ? "p1" : "p2");
+    b.setAttribute("aria-label", String(c + 1));
     b.onclick = () => {
       if (!c4Anim && !c4Over && !(isSinglePlayer && c4Current === 2)) {
         synth.play("click");
@@ -1851,7 +583,7 @@ function renderC4(ar = -1, ac = -1) {
     if (c4Over || c4Anim || c4Board[0][c] !== 0) b.disabled = true;
     btnEl.appendChild(b);
   }
-  const el = document.getElementById("c4-board");
+  const el = $("c4-board");
   el.innerHTML = "";
   const wins = c4Over ? getC4WinCells() : [];
   for (let r = 0; r < 6; r++)
@@ -1875,15 +607,12 @@ function renderC4(ar = -1, ac = -1) {
             c4Drop(c);
           }
         };
-        cell.style.cursor = "pointer";
       }
       el.appendChild(cell);
     }
-  document
-    .getElementById("c4-p1i")
+  $("c4-p1i")
     .classList.toggle("active", c4Current === 1 && !c4Over);
-  document
-    .getElementById("c4-p2i")
+  $("c4-p2i")
     .classList.toggle("active", c4Current === 2 && !c4Over);
 }
 function c4Drop(col) {
@@ -1901,27 +630,25 @@ function c4Drop(col) {
           c4Over = true;
           const idx = c4Current - 1;
           c4Scores[idx]++;
-          addGlobalScore(idx);
-          document.getElementById(
+          $(
             c4Current === 1 ? "c4-s1" : "c4-s2",
           ).textContent = c4Scores[idx];
-          document.getElementById("c4-status").textContent =
-            `🏆 ${getPlayerName(c4Current)} Wins!`;
+          $("c4-status").textContent =
+            t("wins", getPlayerName(c4Current));
           renderC4();
-          launchConfetti();
-          synth.play("win");
+          finishGame(c4Current);
           return;
         }
         if (c4Board[0].every((val) => val !== 0)) {
           c4Over = true;
-          document.getElementById("c4-status").textContent = "🤝 It's a Draw!";
+          $("c4-status").textContent = t("draw");
           renderC4();
           synth.play("draw");
           return;
         }
         c4Current = c4Current === 1 ? 2 : 1;
-        document.getElementById("c4-status").textContent =
-          `${getPlayerName(c4Current)}'s Turn ${c4Current === 1 ? "🔴" : "🔵"}`;
+        $("c4-status").textContent =
+          t("turn", getPlayerName(c4Current));
         renderC4();
 
         if (isSinglePlayer && c4Current === 2 && !c4Over) {
@@ -2088,19 +815,15 @@ const FOOD_TYPES = [
 
 function snakeInit() {
   snakeStop();
-  document.getElementById("snake-s1").textContent = 0;
-  document.getElementById("snake-s2").textContent = 0;
-  document.getElementById("snake-overlay").classList.remove("hidden");
-  document.getElementById("snake-overlay-msg").textContent =
-    "2-Player Snake Arena!";
-  const btn = document.getElementById("snake-overlay-btn");
-  if (btn) btn.textContent = "▶ Continue (Space)";
+  $("snake-s1").textContent = 0;
+  $("snake-s2").textContent = 0;
+  showOverlay("snake", t("snakeIntro"), t("start"));
   snakeDrawStatic();
 }
 function executeSnakeStart() {
   snakeStop();
-  document.getElementById("snake-s1").textContent = 0;
-  document.getElementById("snake-s2").textContent = 0;
+  $("snake-s1").textContent = 0;
+  $("snake-s2").textContent = 0;
   snakeState = {
     s1: {
       body: [
@@ -2137,19 +860,15 @@ function executeSnakeStart() {
   };
   for (let i = 0; i < 3; i++) snakeSpawnFood();
   document.addEventListener("keydown", snakeKey);
+  snakeRun();
+}
+function snakeRun() {
+  clearInterval(snakeInterval);
   snakeInterval = setInterval(snakeTick, 35);
-  synth.play("click");
 }
 
 function snakeStart() {
-  if (isPaused && activeGame === "snake") {
-    togglePause();
-    return;
-  }
-  const overlay = document.getElementById("snake-overlay");
-  if (overlay && !overlay.classList.contains("hidden")) {
-    overlay.classList.add("hidden");
-  }
+  hideOverlay("snake");
   startCountdown(executeSnakeStart);
 }
 function snakeSpawnFood() {
@@ -2177,6 +896,7 @@ function snakeSpawnFood() {
   st.foods.push({ ...pos, ...ft, anim: 0 });
 }
 function snakeKey(e) {
+  if (e.key.startsWith("Arrow")) e.preventDefault();
   if (!snakeState?.running) return;
   const s1 = snakeState.s1,
     s2 = snakeState.s2;
@@ -2194,10 +914,10 @@ function snakeKey(e) {
 
   if (!isSinglePlayer && s2.moveQueue.length < 3) {
     const d2 = getDir2();
-    if (e.key === "ArrowUp" && d2.x !== 0) { s2.moveQueue.push({ x: 0, y: -1 }); e.preventDefault(); }
-    if (e.key === "ArrowDown" && d2.x !== 0) { s2.moveQueue.push({ x: 0, y: 1 }); e.preventDefault(); }
-    if (e.key === "ArrowLeft" && d2.y !== 0) { s2.moveQueue.push({ x: -1, y: 0 }); e.preventDefault(); }
-    if (e.key === "ArrowRight" && d2.y !== 0) { s2.moveQueue.push({ x: 1, y: 0 }); e.preventDefault(); }
+    if (e.key === "ArrowUp" && d2.x !== 0) { s2.moveQueue.push({ x: 0, y: -1 }); }
+    if (e.key === "ArrowDown" && d2.x !== 0) { s2.moveQueue.push({ x: 0, y: 1 }); }
+    if (e.key === "ArrowLeft" && d2.y !== 0) { s2.moveQueue.push({ x: -1, y: 0 }); }
+    if (e.key === "ArrowRight" && d2.y !== 0) { s2.moveQueue.push({ x: 1, y: 0 }); }
   }
 }
 function snakeTick() {
@@ -2218,6 +938,9 @@ function snakeTick() {
   } else {
     s2.moveCooldown = 5;
   }
+
+  if (s1.shield > 0) s1.shield--;
+  if (s2.shield > 0) s2.shield--;
 
   s1.moveTimer++;
   s2.moveTimer++;
@@ -2362,19 +1085,17 @@ function snakeTick() {
 
   if (!s1.alive && !s2.alive) {
     synth.play("draw");
-    snakeGameOver("🤝 It's a Draw!");
+    snakeGameOver(t("draw"));
     return;
   }
   if (!s1.alive) {
-    synth.play("lose");
-    snakeGameOver(`🏆 ${getPlayerName(2)} (Purple) Wins!`);
-    addGlobalScore(1);
+    snakeGameOver(t("wins", getPlayerName(2)));
+    finishGame(2);
     return;
   }
   if (!s2.alive) {
-    synth.play("win");
-    snakeGameOver(`🏆 ${getPlayerName(1)} (Green) Wins!`);
-    addGlobalScore(0);
+    snakeGameOver(t("wins", getPlayerName(1)));
+    finishGame(1);
     return;
   }
 
@@ -2387,26 +1108,25 @@ function snakeTick() {
     if (s1Moved && h1.x === food.x && h1.y === food.y) {
       a1 = true;
       snakeApply(s1, food, 1);
-      snakeSpawnFood();
       return false;
     }
     if (s2Moved && h2.x === food.x && h2.y === food.y) {
       a2 = true;
       snakeApply(s2, food, 2);
-      snakeSpawnFood();
       return false;
     }
     return true;
   });
 
+  // Dopiero po filtrowaniu: dodane w trakcie jedzenie ginęło razem ze starą listą.
+  while (st.foods.length < 3) snakeSpawnFood();
+
   if (s1Moved && !a1) s1.body.pop();
   if (s2Moved && !a2) s2.body.pop();
 
-  if (s1.shield > 0) s1.shield--;
-  if (s2.shield > 0) s2.shield--;
   st.foods.forEach((f) => (f.anim += 0.1));
-  document.getElementById("snake-s1").textContent = st.score1;
-  document.getElementById("snake-s2").textContent = st.score2;
+  $("snake-s1").textContent = st.score1;
+  $("snake-s2").textContent = st.score2;
   if (st.score1 >= 15) unlockAchievement("snake_king");
   snakeDraw();
 }
@@ -2431,32 +1151,19 @@ function snakeGameOver(msg) {
   clearInterval(snakeInterval);
   snakeState.running = false;
   snakeDraw();
-  document.getElementById("snake-overlay").classList.remove("hidden");
-  document.getElementById("snake-overlay-msg").textContent = msg;
-  const btn = document.getElementById("snake-overlay-btn");
-  if (btn) btn.textContent = "▶ Play Again (Space)";
+  showOverlay("snake", msg, t("again"));
   document.removeEventListener("keydown", snakeKey);
-  launchConfetti();
+}
+function drawGrass(ctx) {
+  for (let y = 0; y < ROWS; y++)
+    for (let x = 0; x < COLS; x++) {
+      ctx.fillStyle = GRASS_COLORS[(x + y) % 2];
+      ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+    }
 }
 function snakeDraw() {
-  const canvas = document.getElementById("snake-canvas"),
-    ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#121317";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = "rgba(255,255,255,0.025)";
-  ctx.lineWidth = 1;
-  for (let x = 0; x < COLS; x++) {
-    ctx.beginPath();
-    ctx.moveTo(x * CELL, 0);
-    ctx.lineTo(x * CELL, canvas.height);
-    ctx.stroke();
-  }
-  for (let y = 0; y < ROWS; y++) {
-    ctx.beginPath();
-    ctx.moveTo(0, y * CELL);
-    ctx.lineTo(canvas.width, y * CELL);
-    ctx.stroke();
-  }
+  const ctx = $("snake-canvas").getContext("2d");
+  drawGrass(ctx);
   const st = snakeState;
   if (!st) return;
   st.foods.forEach((food) => {
@@ -2467,57 +1174,33 @@ function snakeDraw() {
     ctx.font = `${CELL - 2}px serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.shadowColor = food.c;
-    ctx.shadowBlur = 12;
     ctx.fillText(food.e, 0, 0);
     ctx.restore();
   });
-  ctx.shadowBlur = 0;
-  drawSnakePiece(ctx, st.s1, "#4ade80", "#166534");
-  drawSnakePiece(ctx, st.s2, "#c084fc", "#4c1d95");
+  drawSnakePiece(ctx, st.s1, "#173d70", P1_COLOR);
+  drawSnakePiece(ctx, st.s2, "#8a2c14", P2_COLOR);
 }
-function drawSnakePiece(ctx, snake, hc, bc) {
+function drawSnakePiece(ctx, snake, headColor, bodyColor) {
   snake.body.forEach((seg, i) => {
-    const x = seg.x * CELL + 1,
-      y = seg.y * CELL + 1,
-      s = CELL - 2;
-    if (i === 0) {
-      ctx.fillStyle = snake.shield > 0 ? "#60a5fa" : hc;
-      ctx.shadowColor = snake.shield > 0 ? "#60a5fa" : hc;
-      ctx.shadowBlur = snake.shield > 0 ? 18 : 12;
-    } else {
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = bc;
-      ctx.globalAlpha = Math.max(0.25, 1 - (i / snake.body.length) * 0.7);
-    }
+    ctx.fillStyle = i === 0 ? headColor : bodyColor;
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x, y, s, s, 4);
-    else ctx.rect(x, y, s, s);
+    ctx.roundRect(seg.x * CELL + 1, seg.y * CELL + 1, CELL - 2, CELL - 2, 4);
     ctx.fill();
-    ctx.globalAlpha = 1;
+    if (i === 0) {
+      // Biała obwódka oznacza aktywną tarczę
+      if (snake.shield > 0) {
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(seg.x * CELL + 5, seg.y * CELL + 6, 3, 4);
+      ctx.fillRect(seg.x * CELL + 12, seg.y * CELL + 6, 3, 4);
+    }
   });
-  ctx.shadowBlur = 0;
 }
 function snakeDrawStatic() {
-  const canvas = document.getElementById("snake-canvas");
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#121317";
-  ctx.fillRect(0, 0, 600, 600);
-  ctx.strokeStyle = "rgba(255,255,255,0.025)";
-  ctx.lineWidth = 1;
-  for (let x = 0; x < 30; x++) {
-    ctx.beginPath();
-    ctx.moveTo(x * 20, 0);
-    ctx.lineTo(x * 20, 600);
-    ctx.stroke();
-  }
-  for (let y = 0; y < 30; y++) {
-    ctx.beginPath();
-    ctx.moveTo(0, y * 20);
-    ctx.lineTo(600, y * 20);
-    ctx.stroke();
-  }
+  drawGrass($("snake-canvas").getContext("2d"));
 }
 function snakeStop() {
   clearInterval(snakeInterval);
@@ -2536,6 +1219,7 @@ const SHIPS = [
   { name: "Patrol Boat", size: 1, e: "🚤" },
 ];
 let bsState;
+const shipName = (ship) => dict().ships[SHIPS.findIndex((s) => s.name === ship.name)];
 
 function bsInit() {
   bsState = {
@@ -2554,19 +1238,20 @@ function setupPlacement(pi) {
   bsState.placing.currentIdx = 0;
   bsState.placing.rotate = false;
   bsState.boards[pi] = { ships: [], shots: [] };
-  document.getElementById("bs-phase-msg").textContent =
-    `${getPlayerName(pi + 1)} – Deploy your fleet`;
-  document.getElementById("bs-left-title").textContent =
-    `Your Board (${getPlayerName(pi + 1)})`;
-  document.getElementById("bs-right-title").textContent =
-    `Enemy Grid (${getPlayerName(pi === 0 ? 2 : 1)})`;
-  document.getElementById("bs-ready-btn").style.display = "none";
-  document.getElementById("bs-rotate-btn").style.display = "inline-block";
-  document.getElementById("bs-auto-btn").style.display = "inline-block";
-  const clearBtn = document.getElementById("bs-clear-btn");
-  if (clearBtn) clearBtn.style.display = "inline-block";
-  document.getElementById("bs-ship-selector").style.display = "flex";
-  document.getElementById("bs-ship-status").textContent = "";
+  $("bs-phase-msg").textContent =
+    t("deploy", getPlayerName(pi + 1));
+  $("bs-left-title").textContent =
+    `${t("yourBoard")} (${getPlayerName(pi + 1)})`;
+  $("bs-right-title").textContent =
+    `${t("enemyBoard")} (${getPlayerName(pi === 0 ? 2 : 1)})`;
+  $("bs-container").classList.add("placing");
+  $("bs-ready-btn").classList.add("hidden");
+  $("bs-rotate-btn").classList.remove("hidden");
+  $("bs-auto-btn").classList.remove("hidden");
+  $("bs-clear-btn").classList.remove("hidden");
+  $("bs-rotate-btn").textContent = t("horizontal");
+  $("bs-ship-selector").classList.remove("hidden");
+  $("bs-ship-status").textContent = "";
   renderShipSelector();
   renderBsMyBoard();
   renderBsEnemyBoard(true);
@@ -2581,7 +1266,7 @@ function setupPlacement(pi) {
   }
 }
 function renderShipSelector() {
-  const el = document.getElementById("bs-ship-selector");
+  const el = $("bs-ship-selector");
   el.innerHTML = "";
   const placed = bsState.boards[bsState.placing.player].ships.map(
     (s) => s.name,
@@ -2592,7 +1277,7 @@ function renderShipSelector() {
       "ship-btn" +
       (placed.includes(ship.name) ? " placed" : "") +
       (i === bsState.placing.currentIdx ? " selected" : "");
-    btn.textContent = `${ship.e} ${ship.name} (${ship.size})`;
+    btn.textContent = `${ship.e} ${shipName(ship)} (${ship.size})`;
     btn.onclick = () => {
       synth.play("click");
       bsState.placing.currentIdx = i;
@@ -2602,11 +1287,8 @@ function renderShipSelector() {
   });
 }
 function bsToggleRotate() {
-  synth.play("click");
   bsState.placing.rotate = !bsState.placing.rotate;
-  document.getElementById("bs-rotate-btn").textContent = bsState.placing.rotate
-    ? "↕ Vertical"
-    : "↔ Horizontal";
+  $("bs-rotate-btn").textContent = t(bsState.placing.rotate ? "vertical" : "horizontal");
 }
 function bsClearPlacement() {
   if (!bsState || (bsState.phase !== "place1" && bsState.phase !== "place2")) return;
@@ -2614,7 +1296,7 @@ function bsClearPlacement() {
   const p = bsState.placing.player;
   bsState.boards[p] = { ships: [], shots: [] };
   bsState.placing.currentIdx = 0;
-  document.getElementById("bs-ready-btn").style.display = "none";
+  $("bs-ready-btn").classList.add("hidden");
   renderShipSelector();
   renderBsMyBoard();
 }
@@ -2655,71 +1337,50 @@ function bsAutoPlace() {
   bsState.placing.currentIdx = SHIPS.length - 1;
   renderShipSelector();
   renderBsMyBoard();
-  document.getElementById("bs-ready-btn").style.display = "inline-block";
+  $("bs-ready-btn").classList.remove("hidden");
 }
-function renderBsMyBoard(hR = -1, hC = -1) {
-  const el = document.getElementById("bs-my-board");
+function bsShipCells(r, c) {
+  const { currentIdx, rotate } = bsState.placing;
+  return Array.from({ length: SHIPS[currentIdx].size }, (_, k) => (rotate ? [r + k, c] : [r, c + k]));
+}
+function bsFits(board, cells) {
+  return cells.every(([r, c]) => r < 10 && c < 10
+    && !board.ships.some((s) => s.cells.some(([sr, sc]) => sr === r && sc === c)));
+}
+function renderBsMyBoard() {
+  const el = $("bs-my-board");
   el.innerHTML = "";
-  const p = bsState.placing.player,
-    board = bsState.boards[p],
-    ship = SHIPS[bsState.placing.currentIdx],
-    rot = bsState.placing.rotate,
-    placed = board.ships.map((s) => s.name);
+  const board = bsState.boards[bsState.placing.player];
+  const isPlaced = () => board.ships.some((s) => s.name === SHIPS[bsState.placing.currentIdx].name);
+  const clearPreview = () => el.querySelectorAll(".preview, .invalid").forEach((x) => x.classList.remove("preview", "invalid"));
   for (let r = 0; r < 10; r++)
     for (let c = 0; c < 10; c++) {
       const cell = document.createElement("div");
       cell.className = "bs-cell";
-      const onShip = board.ships.find((s) =>
-        s.cells.some(([sr, sc]) => sr === r && sc === c),
-      );
+      const onShip = board.ships.find((s) => s.cells.some(([sr, sc]) => sr === r && sc === c));
       if (onShip) {
         cell.classList.add("ship");
-        cell.textContent = onShip.e || "";
+        cell.textContent = onShip.e;
       }
-      if (hR !== -1 && ship && !placed.includes(ship.name)) {
-        let cells = [];
-        for (let k = 0; k < ship.size; k++)
-          cells.push(rot ? [hR + k, hC] : [hR, hC + k]);
-        const valid = cells.every(
-          ([cr, cc]) =>
-            cr >= 0 &&
-            cr < 10 &&
-            cc >= 0 &&
-            cc < 10 &&
-            !board.ships.some((s) =>
-              s.cells.some(([sr, sc]) => sr === cr && sc === cc),
-            ),
-        );
-        if (cells.some(([cr, cc]) => cr === r && cc === c))
-          cell.classList.add(valid ? "preview" : "hit");
-      }
-      cell.onmouseenter = () => renderBsMyBoard(r, c);
-      cell.onmouseleave = () => renderBsMyBoard();
+      // Podgląd zmienia tylko klasy; przebudowa planszy pod kursorem gubiła kliknięcia.
+      cell.onmouseenter = () => {
+        clearPreview();
+        if (isPlaced()) return;
+        const cells = bsShipCells(r, c);
+        const cls = bsFits(board, cells) ? "preview" : "invalid";
+        cells.filter(([cr, cc]) => cr < 10 && cc < 10).forEach(([cr, cc]) => el.children[cr * 10 + cc].classList.add(cls));
+      };
+      cell.onmouseleave = clearPreview;
       cell.onclick = () => bsPlaceShip(r, c);
       el.appendChild(cell);
     }
-  if (board.ships.length === SHIPS.length)
-    document.getElementById("bs-ready-btn").style.display = "inline-block";
+  if (board.ships.length === SHIPS.length) $("bs-ready-btn").classList.remove("hidden");
 }
 function bsPlaceShip(r, c) {
-  const p = bsState.placing.player,
-    board = bsState.boards[p],
-    ship = SHIPS[bsState.placing.currentIdx],
-    rot = bsState.placing.rotate,
-    placed = board.ships.map((s) => s.name);
-  if (placed.includes(ship.name)) return;
-  let cells = [];
-  for (let k = 0; k < ship.size; k++) cells.push(rot ? [r + k, c] : [r, c + k]);
-  if (!cells.every(([cr, cc]) => cr >= 0 && cr < 10 && cc >= 0 && cc < 10))
-    return;
-  if (
-    cells.some(([cr, cc]) =>
-      board.ships.some((s) =>
-        s.cells.some(([sr, sc]) => sr === cr && sc === cc),
-      ),
-    )
-  )
-    return;
+  const board = bsState.boards[bsState.placing.player];
+  const ship = SHIPS[bsState.placing.currentIdx];
+  const cells = bsShipCells(r, c);
+  if (board.ships.some((s) => s.name === ship.name) || !bsFits(board, cells)) return;
   board.ships.push({ name: ship.name, size: ship.size, cells, e: ship.e });
   synth.play("click");
   const next = SHIPS.findIndex(
@@ -2747,31 +1408,30 @@ function bsReady() {
 }
 function startBattle() {
   bsState.activePlayer = 0;
-  document.getElementById("bs-ship-selector").style.display = "none";
-  document.getElementById("bs-rotate-btn").style.display = "none";
-  document.getElementById("bs-auto-btn").style.display = "none";
-  const clearBtn = document.getElementById("bs-clear-btn");
-  if (clearBtn) clearBtn.style.display = "none";
-  document.getElementById("bs-ready-btn").style.display = "none";
+  $("bs-container").classList.remove("placing");
+  $("bs-ship-selector").classList.add("hidden");
+  $("bs-rotate-btn").classList.add("hidden");
+  $("bs-auto-btn").classList.add("hidden");
+  $("bs-clear-btn").classList.add("hidden");
+  $("bs-ready-btn").classList.add("hidden");
   renderBattleView();
 }
 function renderBattleView() {
   const ap = bsState.activePlayer,
     ep = 1 - ap;
-  document.getElementById("bs-phase-msg").textContent =
-    `${getPlayerName(ap + 1)}'s Turn – Select target!`;
-  document.getElementById("bs-left-title").textContent =
-    `Your Board (${getPlayerName(ap + 1)})`;
-  document.getElementById("bs-right-title").textContent =
-    `Enemy Grid (${getPlayerName(ep + 1)}) – Click to fire!`;
+  $("bs-phase-msg").textContent =
+    t("fire", getPlayerName(ap + 1));
+  $("bs-left-title").textContent =
+    `${t("yourBoard")} (${getPlayerName(ap + 1)})`;
+  $("bs-right-title").textContent =
+    `${t("enemyBoard")} (${getPlayerName(ep + 1)})`;
   renderOwnBoardBattle(ap);
   renderEnemyBoardBattle(ep);
   renderShipStatus(ep);
 }
 function renderShipStatus(ep) {
-  const el = document.getElementById("bs-ship-status");
-  el.innerHTML =
-    '<div style="font-size:.8rem;color:var(--text-muted);margin-bottom:.3rem">Fleet Status:</div>';
+  const el = $("bs-ship-status");
+  el.textContent = `${t("fleet")}:`;
   const board = bsState.boards[ep];
   SHIPS.forEach((ship) => {
     const my = board.ships.find((s) => s.name === ship.name);
@@ -2781,12 +1441,12 @@ function renderShipStatus(ep) {
     );
     const div = document.createElement("div");
     div.className = "ship-status-item" + (sunk ? " sunk-ship" : "");
-    div.textContent = `${ship.e} ${ship.name}`;
+    div.textContent = `${ship.e} ${shipName(ship)}`;
     el.appendChild(div);
   });
 }
 function renderOwnBoardBattle(p) {
-  const el = document.getElementById("bs-my-board");
+  const el = $("bs-my-board");
   el.innerHTML = "";
   const board = bsState.boards[p];
   for (let r = 0; r < 10; r++)
@@ -2806,7 +1466,7 @@ function renderOwnBoardBattle(p) {
     }
 }
 function renderEnemyBoardBattle(ep) {
-  const el = document.getElementById("bs-enemy-board");
+  const el = $("bs-enemy-board");
   el.className = "bs-grid";
   el.innerHTML = "";
   const board = bsState.boards[ep];
@@ -2830,7 +1490,7 @@ function renderEnemyBoardBattle(ep) {
 }
 function bsShoot(ep, r, c) {
   const board = bsState.boards[ep];
-  if (board.shots.some(([sr, sc]) => sr === r && sc === c)) return;
+  if (bsState.phase !== "battle1" || board.shots.some(([sr, sc]) => sr === r && sc === c)) return;
   const sid = gameSessionId;
   board.shots.push([r, c]);
 
@@ -2842,7 +1502,7 @@ function bsShoot(ep, r, c) {
       board.shots.some(([shr, shc]) => shr === sr && shc === sc),
     );
     if (justSunk) {
-      showToast(`💥 ${hitShip.e} ${hitShip.name} sunk!`);
+      showToast(t("sunk", shipName(hitShip)));
       if (bsState.activePlayer === 0) unlockAchievement("sea_wolf");
     }
   }
@@ -2853,15 +1513,13 @@ function bsShoot(ep, r, c) {
     ),
   );
   if (allSunk) {
-    synth.play("win");
     const w = bsState.activePlayer + 1;
     bsState.phase = "over";
-    document.getElementById("bs-phase-msg").textContent =
-      `🏆 ${getPlayerName(w)} Wins! Enemy fleet destroyed!`;
+    $("bs-phase-msg").textContent =
+      t("wins", getPlayerName(w));
     renderOwnBoardBattle(bsState.activePlayer);
     renderFinalEnemyBoard(ep);
-    launchConfetti();
-    addGlobalScore(w - 1);
+    finishGame(w);
     return;
   }
   if (hitShip) {
@@ -3014,7 +1672,7 @@ function bsAIShoot() {
   bsShoot(0, r, c);
 }
 function renderFinalEnemyBoard(ep) {
-  const el = document.getElementById("bs-enemy-board");
+  const el = $("bs-enemy-board");
   el.innerHTML = "";
   const board = bsState.boards[ep];
   for (let r = 0; r < 10; r++)
@@ -3036,7 +1694,7 @@ function renderFinalEnemyBoard(ep) {
     }
 }
 function renderBsEnemyBoard(lock) {
-  const el = document.getElementById("bs-enemy-board");
+  const el = $("bs-enemy-board");
   el.className = "bs-grid" + (lock ? " locked" : "");
   el.innerHTML = "";
   for (let r = 0; r < 10; r++)
@@ -3048,23 +1706,19 @@ function renderBsEnemyBoard(lock) {
 }
 function bsReset() {
   gameSessionId++;
-  const overlay = document.getElementById("bs-turn-overlay");
+  const overlay = $("bs-turn-overlay");
   if (overlay) overlay.classList.add("hidden");
   bsInit();
 }
 
 // Hotseat helpers
 function showBsTurnOverlay(playerIdx) {
-  const overlay = document.getElementById("bs-turn-overlay");
-  const title = document.getElementById("bs-overlay-player-title");
-  title.textContent = `${getPlayerName(playerIdx + 1)}'s Turn`;
-  const btn = document.getElementById("bs-turn-overlay-btn");
-  if (btn) btn.textContent = "▶ Continue Turn (Space)";
+  const overlay = $("bs-turn-overlay");
+  $("bs-overlay-player-title").textContent = t("turn", getPlayerName(playerIdx + 1));
   overlay.classList.remove("hidden");
 }
 function bsStartTurn() {
-  synth.play("click");
-  const overlay = document.getElementById("bs-turn-overlay");
+  const overlay = $("bs-turn-overlay");
   overlay.classList.add("hidden");
   if (bsState && bsState.phase === "battle1") {
     renderBattleView();
@@ -3081,7 +1735,8 @@ let chkBoard,
   chkSelected,
   chkScores = [0, 0],
   chkOver,
-  chkMulti;
+  chkMulti,
+  chkQuiet = 0; // ruchy z rzędu bez bicia
 
 function chkInit() {
   chkBoard = Array.from({ length: 8 }, () => Array(8).fill(0));
@@ -3093,8 +1748,9 @@ function chkInit() {
   chkSelected = null;
   chkOver = false;
   chkMulti = null;
-  document.getElementById("chk-s1").textContent = chkScores[0];
-  document.getElementById("chk-s2").textContent = chkScores[1];
+  chkQuiet = 0;
+  $("chk-s1").textContent = chkScores[0];
+  $("chk-s2").textContent = chkScores[1];
   chkUpdateStatus();
   chkRender();
 }
@@ -3151,12 +1807,13 @@ function chkAllMoves(player, board) {
   return caps.length > 0 ? caps : all;
 }
 function chkRender(validMoves = []) {
-  const el = document.getElementById("chk-board");
+  const el = $("chk-board");
   el.innerHTML = "";
   const av = chkMulti
     ? chkMoves(chkMulti[0], chkMulti[1], chkBoard, true)
     : chkAllMoves(chkCurrent, chkBoard);
-  const movable = new Set(av.map((m) => m.from[0] * 8 + m.from[1]));
+  const showMoves = !chkOver && !(isSinglePlayer && chkCurrent === 2);
+  const movable = new Set(!showMoves ? [] : av.map((m) => m.from[0] * 8 + m.from[1]));
   for (let r = 0; r < 8; r++)
     for (let c = 0; c < 8; c++) {
       const dark = (r + c) % 2 === 1,
@@ -3180,11 +1837,9 @@ function chkRender(validMoves = []) {
       cell.onclick = () => chkClick(r, c);
       el.appendChild(cell);
     }
-  document
-    .getElementById("chk-p1")
+  $("chk-p1")
     .classList.toggle("active", chkCurrent === 1 && !chkOver);
-  document
-    .getElementById("chk-p2")
+  $("chk-p2")
     .classList.toggle("active", chkCurrent === 2 && !chkOver);
 }
 function chkClick(r, c) {
@@ -3237,6 +1892,7 @@ function chkExec(move) {
     mp = chkBoard[fr][fc];
   chkBoard[tr][tc] = mp;
   chkBoard[fr][fc] = 0;
+  chkQuiet = move.cap ? 0 : chkQuiet + 1;
   if (move.cap) {
     chkBoard[move.cap[0]][move.cap[1]] = 0;
     synth.play("hit");
@@ -3258,26 +1914,29 @@ function chkExec(move) {
       chkRender(fur);
       if (isSinglePlayer && chkCurrent === 2)
         setTimeout(() => {
-          if (sid !== gameSessionId || chkCurrent !== 2 || chkOver) return;
-          const pick = fur[Math.floor(Math.random() * fur.length)];
-          chkExec(pick);
+          if (sid === gameSessionId) chkAIPlay();
         }, 500);
       return;
     }
   }
   chkCurrent = chkCurrent === 1 ? 2 : 1;
+  if (chkQuiet >= 40) {
+    chkOver = true;
+    $("chk-status").textContent = t("draw");
+    chkRender();
+    synth.play("draw");
+    return;
+  }
   const opp = chkAllMoves(chkCurrent, chkBoard);
   if (opp.length === 0) {
     const w = chkCurrent === 1 ? 2 : 1;
     chkScores[w - 1]++;
-    document.getElementById(`chk-s${w}`).textContent = chkScores[w - 1];
-    document.getElementById("chk-status").textContent =
-      `🏆 ${getPlayerName(w)} Wins!`;
+    $(`chk-s${w}`).textContent = chkScores[w - 1];
+    $("chk-status").textContent =
+      t("wins", getPlayerName(w));
     chkOver = true;
-    addGlobalScore(w - 1);
     chkRender();
-    launchConfetti();
-    synth.play("win");
+    finishGame(w);
     return;
   }
   chkUpdateStatus();
@@ -3288,9 +1947,53 @@ function chkExec(move) {
     }, 500);
   }
 }
+/** Plansza po ruchu, gracz na posunięciu i pionek, który musi bić dalej. */
+function chkPreview(board, player, m) {
+  const next = board.map((row) => row.slice());
+  const [fr, fc] = m.from;
+  const [tr, tc] = m.to;
+  const promoted = next[fr][fc] === player && tr === (player === 1 ? 7 : 0);
+  next[tr][tc] = promoted ? player + 2 : next[fr][fc];
+  next[fr][fc] = 0;
+  if (m.cap) {
+    next[m.cap[0]][m.cap[1]] = 0;
+    if (!promoted && chkMoves(tr, tc, next, true).length > 0) return [next, player, [tr, tc]];
+  }
+  return [next, player === 1 ? 2 : 1, null];
+}
+/** Ocena pozycji dla komputera (gracz 2), przeszukiwanie alfa-beta. */
+function chkSearch(board, player, multi, depth, alpha, beta) {
+  const moves = multi ? chkMoves(multi[0], multi[1], board, true) : chkAllMoves(player, board);
+  if (moves.length === 0) return player === 2 ? -1000 - depth : 1000 + depth;
+  if (depth === 0) {
+    let score = 0;
+    board.forEach((row, r) => row.forEach((p) => {
+      if (p === 1) score -= 10 + r * 0.3;
+      else if (p === 2) score += 10 + (7 - r) * 0.3;
+      else if (p === 3) score -= 17;
+      else if (p === 4) score += 17;
+    }));
+    return score;
+  }
+  let best = player === 2 ? -Infinity : Infinity;
+  for (const m of moves) {
+    const value = chkSearch(...chkPreview(board, player, m), depth - 1, alpha, beta);
+    if (player === 2) {
+      best = Math.max(best, value);
+      alpha = Math.max(alpha, value);
+    } else {
+      best = Math.min(best, value);
+      beta = Math.min(beta, value);
+    }
+    if (beta <= alpha) break;
+  }
+  return best;
+}
 function chkAIPlay() {
   if (chkOver || chkCurrent !== 2) return;
-  const av = chkAllMoves(2, chkBoard);
+  const av = chkMulti
+    ? chkMoves(chkMulti[0], chkMulti[1], chkBoard, true)
+    : chkAllMoves(2, chkBoard);
   if (av.length === 0) return;
 
   let pick = null;
@@ -3302,23 +2005,18 @@ function chkAIPlay() {
     if (caps.length > 0) pick = caps[Math.floor(Math.random() * caps.length)];
     else pick = av[Math.floor(Math.random() * av.length)];
   } else {
-    // Hard / Master
-    let bestScore = -999;
+    // Mistrz: przewiduje kilka ruchów naprzód; równie dobre ruchy losuje
+    let bestScore = -Infinity;
+    let best = [];
     av.forEach((m) => {
-      let score = 0;
-      if (m.cap) score += 12;
-      const [tr, tc] = m.to;
-      const piece = chkBoard[m.from[0]][m.from[1]];
-
-      if (piece === 2 && tr === 0) score += 15;
-      if (m.from[0] === 7) score -= 3;
-      if (tr >= 2 && tr <= 5 && tc >= 2 && tc <= 5) score += 4;
-
+      const score = chkSearch(...chkPreview(chkBoard, 2, m), 5, -Infinity, Infinity);
       if (score > bestScore) {
         bestScore = score;
-        pick = m;
+        best = [];
       }
+      if (score === bestScore) best.push(m);
     });
+    pick = best[Math.floor(Math.random() * best.length)];
   }
 
   if (!pick) pick = av[Math.floor(Math.random() * av.length)];
@@ -3328,8 +2026,8 @@ function chkAIPlay() {
 }
 function chkUpdateStatus() {
   const mc = chkAllMoves(chkCurrent, chkBoard).some((m) => m.cap);
-  document.getElementById("chk-status").textContent =
-    `${getPlayerName(chkCurrent)}'s Turn${mc ? " – ⚡ Mandatory Jump!" : ""}`;
+  $("chk-status").textContent =
+    t("turn", getPlayerName(chkCurrent)) + (mc ? `, ${t("jump")}` : "");
 }
 function chkReset() {
   gameSessionId++;
@@ -3339,16 +2037,13 @@ function chkReset() {
 /* ====================================================================
    7. AIR HOCKEY
    ==================================================================== */
-let ahAnim, ahState;
+let ahState;
 function ahInit() {
-  document.getElementById("ah-overlay").classList.remove("hidden");
-  document.getElementById("ah-overlay-msg").textContent = "Air Hockey Arena!";
-  const btn = document.getElementById("ah-overlay-btn");
-  if (btn) btn.textContent = "▶ Continue (Space)";
+  showOverlay("ah", t("ahIntro"), t("start"));
   ahStop();
   ahState = null;
-  document.getElementById("ah-s1").textContent = 0;
-  document.getElementById("ah-s2").textContent = 0;
+  $("ah-s1").textContent = 0;
+  $("ah-s2").textContent = 0;
   ahDrawStatic();
 }
 function executeAhStart() {
@@ -3375,7 +2070,7 @@ function executeAhStart() {
       x: 90,
       y: H / 2,
       r: 32,
-      color: "#3b82f6",
+      color: P1_COLOR,
       score: s1,
       vx: 0,
       vy: 0,
@@ -3386,7 +2081,7 @@ function executeAhStart() {
       x: W - 90,
       y: H / 2,
       r: 32,
-      color: "#ef4444",
+      color: P2_COLOR,
       score: s2,
       vx: 0,
       vy: 0,
@@ -3394,59 +2089,41 @@ function executeAhStart() {
       prevY: H / 2,
     },
     keys: {},
+    still: 0, // kroki, przez które krążek stoi przyciśnięty
+    retreat: 0, // kroki, przez które komputer cofa się od krążka
     running: true,
     SPEED: 11,
     goalH: 140,
   };
-  document.getElementById("ah-s1").textContent = s1;
-  document.getElementById("ah-s2").textContent = s2;
+  $("ah-s1").textContent = s1;
+  $("ah-s2").textContent = s2;
   document.removeEventListener("keydown", ahKey);
   document.removeEventListener("keyup", ahKeyUp);
   document.addEventListener("keydown", ahKey);
   document.addEventListener("keyup", ahKeyUp);
-  lastAhTime = performance.now();
-  ahLoop();
-  synth.play("click");
+  runLoop(ahState, ahUpdate, ahDraw);
 }
 
 function ahStart() {
-  if (isPaused && activeGame === "airhockey") {
-    togglePause();
-    return;
-  }
-  const overlay = document.getElementById("ah-overlay");
-  if (overlay && !overlay.classList.contains("hidden")) {
-    overlay.classList.add("hidden");
-  }
+  hideOverlay("ah");
   startCountdown(executeAhStart);
 }
 function ahKey(e) {
-  if (ahState) ahState.keys[e.key] = true;
+  if (ahState) ahState.keys[keyName(e)] = true;
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key))
     e.preventDefault();
 }
 function ahKeyUp(e) {
-  if (ahState) ahState.keys[e.key] = false;
-}
-function ahLoop(timestamp) {
-  if (!ahState?.running) return;
-  ahAnim = requestAnimationFrame(ahLoop);
-  if (!timestamp) timestamp = performance.now();
-  const elapsed = timestamp - lastAhTime;
-  if (elapsed >= fpsInterval) {
-    lastAhTime = timestamp - (elapsed % fpsInterval);
-    ahUpdate();
-    ahDraw();
-  }
+  if (ahState) ahState.keys[keyName(e)] = false;
 }
 function ahUpdate() {
   const st = ahState,
     ks = st.keys,
     S = st.SPEED;
-  if (ks["w"] || ks["W"]) st.m1.y = Math.max(st.m1.r, st.m1.y - S);
-  if (ks["s"] || ks["S"]) st.m1.y = Math.min(st.H - st.m1.r, st.m1.y + S);
-  if (ks["a"] || ks["A"]) st.m1.x = Math.max(st.m1.r, st.m1.x - S);
-  if (ks["d"] || ks["D"]) st.m1.x = Math.min(st.W / 2 - st.m1.r, st.m1.x + S);
+  if (ks["w"]) st.m1.y = Math.max(st.m1.r, st.m1.y - S);
+  if (ks["s"]) st.m1.y = Math.min(st.H - st.m1.r, st.m1.y + S);
+  if (ks["a"]) st.m1.x = Math.max(st.m1.r, st.m1.x - S);
+  if (ks["d"]) st.m1.x = Math.min(st.W / 2 - st.m1.r, st.m1.x + S);
 
   if (isSinglePlayer) {
     let speedMult = 0.5;
@@ -3459,9 +2136,12 @@ function ahUpdate() {
       maxWiggle = 2;
     }
 
-    const targetY = st.puck.y;
-    let targetX = st.W - 70;
-    if (st.puck.x > st.W / 2) {
+    if (st.still === 20) st.retreat = 45;
+    const retreating = st.retreat > 0;
+    if (retreating) st.retreat--;
+    const targetY = retreating ? st.H / 2 : st.puck.y;
+    let targetX = retreating ? st.W - 170 : st.W - 70;
+    if (st.puck.x > st.W / 2 && !retreating) {
       targetX = aiDifficulty === "hard" ? st.puck.x + 15 : st.puck.x + 5;
     }
 
@@ -3548,6 +2228,14 @@ function ahUpdate() {
   }
   ahHit(st.m1);
   ahHit(st.m2);
+
+  // Krążek zablokowany w rogu lub przy bandzie wraca na środek
+  const last = st.puck.trail[st.puck.trail.length - 1];
+  st.still = Math.hypot(st.puck.x - last.x, st.puck.y - last.y) < 0.5 ? st.still + 1 : 0;
+  if (st.still > 75) {
+    Object.assign(st.puck, { x: st.W / 2, y: st.H / 2, vx: 0, vy: Math.random() < 0.5 ? 4 : -4, trail: [] });
+    st.still = 0;
+  }
 }
 function ahHit(m) {
   const p = ahState.puck,
@@ -3576,169 +2264,85 @@ function ahHit(m) {
     p.vx += m.vx * 0.55;
     p.vy += m.vy * 0.55;
 
-    if (Math.abs(p.vx) + Math.abs(p.vy) > 14) triggerShake("ah-screen");
+    if (Math.abs(p.vx) + Math.abs(p.vy) > 14) triggerShake("ah-arena");
   }
 }
 function ahScore(player) {
   const st = ahState;
   st.running = false;
-  cancelAnimationFrame(ahAnim);
   document.removeEventListener("keydown", ahKey);
   document.removeEventListener("keyup", ahKeyUp);
   if (player === 1) {
     st.m1.score++;
-    document.getElementById("ah-s1").textContent = st.m1.score;
+    $("ah-s1").textContent = st.m1.score;
     if (st.m1.score >= 5) unlockAchievement("hockey_pro");
   } else {
     st.m2.score++;
-    document.getElementById("ah-s2").textContent = st.m2.score;
+    $("ah-s2").textContent = st.m2.score;
   }
-  document.getElementById("ah-overlay").classList.remove("hidden");
   if (st.m1.score >= 7 || st.m2.score >= 7) {
-    synth.play("win");
-    document.getElementById("ah-overlay-msg").textContent =
-      `🏆 ${getPlayerName(st.m1.score >= 7 ? 1 : 2)} Wins!`;
-    const btn = document.getElementById("ah-overlay-btn");
-    if (btn) btn.textContent = "▶ Play Again (Space)";
-    addGlobalScore(st.m1.score >= 7 ? 0 : 1);
-    launchConfetti();
+    const winner = st.m1.score >= 7 ? 1 : 2;
+    showOverlay("ah", t("wins", getPlayerName(winner)), t("again"));
+    finishGame(winner);
   } else {
     synth.play("score");
-    document.getElementById("ah-overlay-msg").textContent =
-      `⚽ Goal for ${getPlayerName(player)}! Continue?`;
-    const btn = document.getElementById("ah-overlay-btn");
-    if (btn) btn.textContent = "▶ Continue (Space)";
+    showOverlay("ah", t("goal", getPlayerName(player)), t("next"));
   }
+}
+function drawRink(ctx, w, h, goalH) {
+  const top = (h - goalH) / 2;
+  ctx.fillStyle = ICE_COLOR;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "#c4473a";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(w / 2, 0);
+  ctx.lineTo(w / 2, h);
+  ctx.stroke();
+  ctx.strokeStyle = "#5f93b8";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(w / 2, h / 2, 60, 0, Math.PI * 2);
+  ctx.stroke();
+  [[0, P1_COLOR], [w - 14, P2_COLOR]].forEach(([x, color]) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, top, 14, goalH);
+  });
 }
 function ahDraw() {
   const st = ahState,
-    canvas = document.getElementById("ah-canvas"),
-    ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#121317";
-  ctx.fillRect(0, 0, st.W, st.H);
-  const gT = (st.H - st.goalH) / 2,
-    gB = gT + st.goalH;
-  ctx.fillStyle = "rgba(239,68,68,0.2)";
-  ctx.fillRect(0, gT, 18, st.goalH);
-  ctx.strokeStyle = "#ef4444";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(0, gT, 18, st.goalH);
-  ctx.fillStyle = "rgba(59,130,246,0.2)";
-  ctx.fillRect(st.W - 18, gT, 18, st.goalH);
-  ctx.strokeStyle = "#3b82f6";
-  ctx.strokeRect(st.W - 18, gT, 18, st.goalH);
-  ctx.strokeStyle = "rgba(255,255,255,0.15)";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(st.W, 0);
-  ctx.moveTo(0, st.H);
-  ctx.lineTo(st.W, st.H);
-  ctx.moveTo(0, 0);
-  ctx.lineTo(0, gT);
-  ctx.moveTo(0, gB);
-  ctx.lineTo(0, st.H);
-  ctx.moveTo(st.W, 0);
-  ctx.lineTo(st.W, gT);
-  ctx.moveTo(st.W, gB);
-  ctx.lineTo(st.W, st.H);
-  ctx.stroke();
-  ctx.setLineDash([12, 8]);
-  ctx.beginPath();
-  ctx.moveTo(st.W / 2, 0);
-  ctx.lineTo(st.W / 2, st.H);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.beginPath();
-  ctx.arc(st.W / 2, st.H / 2, 60, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.fillStyle = "rgba(255,255,255,0.1)";
-  ctx.beginPath();
-  ctx.arc(st.W / 2, st.H / 2, 6, 0, Math.PI * 2);
-  ctx.fill();
+    ctx = $("ah-canvas").getContext("2d");
+  drawRink(ctx, st.W, st.H, st.goalH);
   st.puck.trail.forEach((t, i) => {
     const a = (i / st.puck.trail.length) * 0.2,
       r = st.puck.r * (i / st.puck.trail.length) * 0.7;
-    ctx.fillStyle = `rgba(200,200,255,${a})`;
+    ctx.fillStyle = `rgba(35,41,45,${a})`;
     ctx.beginPath();
     ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
     ctx.fill();
   });
   ahDrawMallet(ctx, st.m1);
   ahDrawMallet(ctx, st.m2);
-  ctx.shadowColor = "rgba(255,255,255,.8)";
-  ctx.shadowBlur = 20;
-  const pg = ctx.createRadialGradient(
-    st.puck.x - 4,
-    st.puck.y - 4,
-    2,
-    st.puck.x,
-    st.puck.y,
-    st.puck.r,
-  );
-  pg.addColorStop(0, "#fff");
-  pg.addColorStop(1, "#9090cc");
-  ctx.fillStyle = pg;
+  ctx.fillStyle = "#23292d";
   ctx.beginPath();
   ctx.arc(st.puck.x, st.puck.y, st.puck.r, 0, Math.PI * 2);
   ctx.fill();
-  ctx.shadowBlur = 0;
 }
 function ahDrawMallet(ctx, m) {
-  ctx.shadowColor = m.color;
-  ctx.shadowBlur = 25;
-  const g = ctx.createRadialGradient(
-    m.x - m.r * 0.3,
-    m.y - m.r * 0.3,
-    3,
-    m.x,
-    m.y,
-    m.r,
-  );
-  g.addColorStop(0, m.color + "dd");
-  g.addColorStop(1, m.color + "88");
-  ctx.fillStyle = g;
+  ctx.fillStyle = m.color;
   ctx.beginPath();
   ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
   ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = "rgba(255,255,255,0.35)";
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(m.x, m.y, m.r * 0.5, 0, Math.PI * 2);
   ctx.stroke();
 }
 function ahDrawStatic() {
-  const canvas = document.getElementById("ah-canvas");
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  const W = 700, H = 500, goalH = 140;
-  const gT = (H - goalH) / 2;
-  ctx.fillStyle = "#121317";
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "rgba(239,68,68,0.2)";
-  ctx.fillRect(0, gT, 18, goalH);
-  ctx.strokeStyle = "#ef4444";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(0, gT, 18, goalH);
-  ctx.fillStyle = "rgba(59,130,246,0.2)";
-  ctx.fillRect(W - 18, gT, 18, goalH);
-  ctx.strokeStyle = "#3b82f6";
-  ctx.strokeRect(W - 18, gT, 18, goalH);
-  ctx.strokeStyle = "rgba(255,255,255,0.15)";
-  ctx.lineWidth = 2;
-  ctx.setLineDash([12, 8]);
-  ctx.beginPath();
-  ctx.moveTo(W / 2, 0);
-  ctx.lineTo(W / 2, H);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.beginPath();
-  ctx.arc(W / 2, H / 2, 60, 0, Math.PI * 2);
-  ctx.stroke();
+  drawRink($("ah-canvas").getContext("2d"), 700, 500, 140);
 }
 function ahStop() {
-  if (ahAnim) cancelAnimationFrame(ahAnim);
   document.removeEventListener("keydown", ahKey);
   document.removeEventListener("keyup", ahKeyUp);
   if (ahState) ahState.running = false;
@@ -3788,15 +2392,15 @@ function memoInit() {
     locked: false,
     total: memoPairCount,
   };
-  const boardEl = document.getElementById("memo-board");
+  const boardEl = $("memo-board");
   if (boardEl) boardEl.classList.toggle("memo-large", memoPairCount === 12);
-  document.getElementById("memo-s1").textContent = 0;
-  document.getElementById("memo-s2").textContent = 0;
+  $("memo-s1").textContent = 0;
+  $("memo-s2").textContent = 0;
   memoUpdateStatus();
   memoRender();
 }
 function memoRender() {
-  const el = document.getElementById("memo-board");
+  const el = $("memo-board");
   el.textContent = "";
   const st = memoState;
   st.cards.forEach((card, i) => {
@@ -3809,7 +2413,7 @@ function memoRender() {
     inner.className = "memo-inner";
     const front = document.createElement("div");
     front.className = "memo-front";
-    front.textContent = "❓";
+    front.textContent = "?";
     const back = document.createElement("div");
     back.className = "memo-back";
     back.textContent = card.emoji;
@@ -3822,15 +2426,12 @@ function memoRender() {
         if (isSinglePlayer && st.current === 2) return;
         memoFlip(i);
       };
-      div.style.cursor = "pointer";
-    }
+      }
     el.appendChild(div);
   });
-  document
-    .getElementById("memo-p1")
+  $("memo-p1")
     .classList.toggle("active", st.current === 1);
-  document
-    .getElementById("memo-p2")
+  $("memo-p2")
     .classList.toggle("active", st.current === 2);
 }
 function memoFlip(i) {
@@ -3864,7 +2465,7 @@ function memoFlip(i) {
         if (st.current === 1 && st.streaks[0] >= 3) {
           unlockAchievement("memo_pair");
         }
-        document.getElementById(`memo-s${st.current}`).textContent =
+        $(`memo-s${st.current}`).textContent =
           st.scores[st.current - 1];
         st.flipped = [];
         st.locked = false;
@@ -3875,13 +2476,11 @@ function memoFlip(i) {
               : st.scores[1] > st.scores[0]
                 ? 2
                 : 0;
-          document.getElementById("memo-status").textContent = w
-            ? `🏆 ${getPlayerName(w)} Wins!`
-            : "🤝 It's a Draw!";
+          $("memo-status").textContent = w
+            ? t("wins", getPlayerName(w))
+            : t("draw");
           if (w) {
-            synth.play("win");
-            launchConfetti();
-            addGlobalScore(w - 1);
+            finishGame(w);
           } else {
             synth.play("draw");
           }
@@ -3976,107 +2575,11 @@ function memoAIPlay() {
   }, 600);
 }
 
-// Global Keyboard Shortcuts (Escape for modals, R for Battleship rotation, Space/Enter for game overlays)
-window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    const rulesModal = document.getElementById("rules-modal");
-    const profileModal = document.getElementById("profile-modal");
-    const achModal = document.getElementById("achievements-modal");
-    if (rulesModal && rulesModal.classList.contains("active")) hideRules();
-    if (profileModal && profileModal.classList.contains("active")) hideProfileModal();
-    if (achModal && achModal.classList.contains("active")) hideAchievementsModal();
-    return;
-  }
-
-  // Do not hijack shortcuts while typing in inputs or when a modal is open
-  const tag = document.activeElement?.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
-    if (e.key === "Enter" && document.activeElement.id === "profile-name-input") {
-      e.preventDefault();
-      window.saveProfileEdit();
-    }
-    return;
-  }
-  if (document.querySelector(".modal-backdrop.active")) return;
-
-  if (e.key === "p" || e.key === "P") {
-    if (activeGame === "pong" || activeGame === "snake" || activeGame === "airhockey") {
-      e.preventDefault();
-      togglePause();
-      return;
-    }
-  }
-
-  if (e.key === "r" || e.key === "R") {
-    if (activeGame === "battleship" && bsState && (bsState.phase === "place1" || bsState.phase === "place2")) {
-      bsToggleRotate();
-    }
-  }
-
-  if (e.code === "Space" || e.key === " " || e.key === "Enter") {
-    if (isCountdownRunning) {
-      e.preventDefault();
-      return;
-    }
-    const pongOverlay = document.getElementById("pong-overlay");
-    if (activeGame === "pong" && pongOverlay && !pongOverlay.classList.contains("hidden")) {
-      e.preventDefault();
-      pongStart();
-      return;
-    }
-    const ahOverlay = document.getElementById("ah-overlay");
-    if (activeGame === "airhockey" && ahOverlay && !ahOverlay.classList.contains("hidden")) {
-      e.preventDefault();
-      ahStart();
-      return;
-    }
-    const snakeOverlay = document.getElementById("snake-overlay");
-    if (activeGame === "snake" && snakeOverlay && !snakeOverlay.classList.contains("hidden")) {
-      e.preventDefault();
-      snakeStart();
-      return;
-    }
-    const bsOverlay = document.getElementById("bs-turn-overlay");
-    if (activeGame === "battleship" && bsOverlay && !bsOverlay.classList.contains("hidden")) {
-      e.preventDefault();
-      bsStartTurn();
-      return;
-    }
-  }
-});
 function memoUpdateStatus() {
-  document.getElementById("memo-status").textContent =
-    `${getPlayerName(memoState.current)}'s Turn – Flip 2 cards!`;
+  $("memo-status").textContent =
+    t("memoTurn", getPlayerName(memoState.current));
 }
 function memoReset() {
   gameSessionId++;
   memoInit();
 }
-
-// EXPORTS FOR VITE BUILD
-window.launchGame = launchGame;
-window.goBack = goBack;
-window.quickSwitchGame = quickSwitchGame;
-window.restartCurrentGame = restartCurrentGame;
-window.toggleSound = toggleSound;
-window.toggleAI = toggleAI;
-window.resetGlobalScores = resetGlobalScores;
-window.toggleFullscreen = toggleFullscreen;
-window.triggerKey = triggerKey;
-window.releaseKey = releaseKey;
-window.showRules = showRules;
-window.hideRules = hideRules;
-window.tttReset = tttReset;
-window.pongStart = pongStart;
-window.c4Reset = c4Reset;
-window.snakeStart = snakeStart;
-window.bsToggleRotate = bsToggleRotate;
-window.bsAutoPlace = bsAutoPlace;
-window.bsClearPlacement = bsClearPlacement;
-window.bsReady = bsReady;
-window.bsReset = bsReset;
-window.chkReset = chkReset;
-window.ahStart = ahStart;
-window.memoReset = memoReset;
-window.bsStartTurn = bsStartTurn;
-window.tttPlay = tttPlay;

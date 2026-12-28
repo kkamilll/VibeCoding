@@ -15,10 +15,10 @@ class WheelEngine {
 
     // Palety kolorów
     this.palettes = {
-      vibrant: ['#6366f1', '#ec4899', '#06b6d4', '#f59e0b', '#10b981', '#8b5cf6', '#f43f5e', '#3b82f6', '#14b8a6', '#a855f7', '#eab308', '#f97316'],
-      neon: ['#ff007f', '#00f0ff', '#7000ff', '#ffee00', '#00ff66', '#ff0055', '#00e5ff'],
-      pastel: ['#fca5a5', '#fdba74', '#fef08a', '#86efac', '#67e8f9', '#a5b4fc', '#f472b6'],
-      gold: ['#d97706', '#b45309', '#f59e0b', '#92400e', '#fef3c7', '#78350f', '#fbbf24']
+      vibrant: ['#c8452f', '#e2a93b', '#3d7d4f', '#2f6aa3', '#d97a35', '#7a4b63', '#4d9c97', '#b8b04a'],
+      retro: ['#8c3b2a', '#d9a441', '#f0e3c4', '#4f6d5a', '#34495e'],
+      pastel: ['#f2b8a8', '#f6dca0', '#bfd9b4', '#b5d3e2', '#e3c4d4'],
+      gold: ['#b98a2b', '#8a6420', '#e3c06a', '#6b4b1a', '#f3e2b0']
     };
 
     this.lastPegIndex = -1;
@@ -82,17 +82,17 @@ class WheelEngine {
       ctx.save();
       ctx.beginPath();
       ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = '#ffffff';
       ctx.fill();
       ctx.lineWidth = 6;
-      ctx.strokeStyle = '#334155';
+      ctx.strokeStyle = '#a9b1ad';
       ctx.stroke();
 
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = 'bold 22px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = '#5b656b';
+      ctx.font = 'bold 22px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('Dodaj elementy, aby zakręcić!', centerX, centerY);
+      ctx.fillText(window.i18n.t('emptyCanvas'), centerX, centerY);
       ctx.restore();
       return;
     }
@@ -120,7 +120,7 @@ class WheelEngine {
       ctx.fill();
 
       ctx.lineWidth = 2;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.strokeStyle = '#ffffff';
       ctx.stroke();
 
       // 2. Tekst na wycinku
@@ -132,15 +132,15 @@ class WheelEngine {
 
       // Skalowanie fontu w zależności od liczby wycinków
       let fontSize = Math.min(22, Math.max(12, Math.floor(320 / numSlices)));
-      ctx.font = `bold ${fontSize}px "Outfit", sans-serif`;
+      ctx.font = `bold ${fontSize}px system-ui, sans-serif`;
 
       const maxTextWidth = radius - 60;
-      let text = item.text || `Opcja ${i + 1}`;
+      let text = item.text;
       
       // Skracanie długiego tekstu
       if (ctx.measureText(text).width > maxTextWidth) {
         while (text.length > 3 && ctx.measureText(text + '...').width > maxTextWidth) {
-          text = text.slice(0, -1);
+          text = Array.from(text).slice(0, -1).join('');
         }
         text += '...';
       }
@@ -153,7 +153,7 @@ class WheelEngine {
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.lineWidth = 12;
-    ctx.strokeStyle = '#1e1b4b';
+    ctx.strokeStyle = '#23292d';
     ctx.stroke();
 
     ctx.beginPath();
@@ -173,7 +173,7 @@ class WheelEngine {
       ctx.fillStyle = '#ffffff';
       ctx.fill();
       ctx.lineWidth = 2;
-      ctx.strokeStyle = '#4f46e5';
+      ctx.strokeStyle = '#23292d';
       ctx.stroke();
     }
 
@@ -183,13 +183,15 @@ class WheelEngine {
   getContrastingTextColor(hexColor) {
     // Prosta konwersja hex do jasności w celu wyboru białego lub czarnego tekstu
     if (!hexColor || !hexColor.startsWith('#')) return '#ffffff';
-    const c = hexColor.substring(1);
+    let c = hexColor.substring(1);
+    if (c.length < 6) c = c.slice(0, 3).replace(/./g, '$&$&');
+    c = c.slice(0, 6);
     const rgb = parseInt(c, 16);
     const r = (rgb >> 16) & 0xff;
     const g = (rgb >>  8) & 0xff;
     const b = (rgb >>  0) & 0xff;
     const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    return luma > 165 ? '#111827' : '#ffffff';
+    return luma > 140 ? '#111827' : '#ffffff';
   }
 
   spin() {

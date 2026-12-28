@@ -1,454 +1,244 @@
 document.addEventListener('DOMContentLoaded', () => {
-    /* ==========================================================================
-       LANGUAGE LOGIC
-       ========================================================================== */
-    let currentLang = 'en';
-    const langToggleBtn = document.getElementById('lang-toggle');
-    const langCodeSpan = document.getElementById('lang-code');
-    const noBtn = document.getElementById('no-btn');
+  const $ = (id) => document.getElementById(id);
+  const TEXT = {
+    pl: {
+      title: 'Mam do Ciebie pytanie...',
+      no: 'NIE',
+      dodge: ['Na pewno? 🥺', 'Pomyśl jeszcze raz 💖', 'Oj weź! 😂', 'Zastanów się 🤫', 'Dam Ci czekoladki 🍫', 'Nie klikniesz mnie 😜', 'Ciągle próbujesz? 😏', 'Będę płakać 😭', 'No weeeź 👉👈', 'Kliknij TAK! 🥰'],
+      what: 'Co', when: 'Kiedy', time: 'O której',
+      activity: { coffee: 'kawa i coś słodkiego', dinner: 'pyszna kolacja', walk: 'spacer i lody', surprise: 'niespodzianka' },
+      copy: 'Skopiuj plan', copied: 'Skopiowano ✓', copyFailed: 'Skopiuj ręcznie:',
+      intro: 'Zaproszenie na randkę przyjęte! 😍', outro: 'Już nie mogę się doczekać! 🥰',
+      locale: 'pl-PL',
+    },
+    en: {
+      title: 'I have a question for you...',
+      no: 'NO',
+      dodge: ['Are you sure? 🥺', 'Think again 💖', 'Oh come on! 😂', 'Think about it 🤫', "I'll give you chocolates 🍫", "You won't click me 😜", 'Still trying? 😏', "I'll cry 😭", 'Oh please 👉👈', 'Click YES! 🥰'],
+      what: 'What', when: 'When', time: 'What time',
+      activity: { coffee: 'coffee and sweets', dinner: 'a tasty dinner', walk: 'a walk and ice cream', surprise: 'a surprise' },
+      copy: 'Copy the plan', copied: 'Copied ✓', copyFailed: 'Copy it manually:',
+      intro: 'Date invitation accepted! 😍', outro: "Can't wait! 🥰",
+      locale: 'en-US',
+    },
+  };
+  const t = () => TEXT[VibeLang.current];
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    function updateLanguageUI() {
-        langCodeSpan.textContent = currentLang.toUpperCase();
-        document.querySelectorAll('[data-en]').forEach(el => {
-            const val = el.getAttribute(`data-${currentLang}`);
-            if (val !== null) el.textContent = val;
-        });
-        
-        // Update page title
-        const pageTitle = document.getElementById('page-title');
-        if(pageTitle) {
-            pageTitle.textContent = currentLang === 'en' ? 'I have a question for you... ✨' : 'Mam do Ciebie pytanie... ✨';
-        }
+  /* Ekrany */
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
+    if (id !== 'invite-screen') resetNoButton();
+    window.scrollTo({ top: 0 });
+  }
+
+  /* Uciekający przycisk */
+  const noBtn = $('no-btn');
+  let dodges = 0;
+
+  function renderNoButton() {
+    const list = t().dodge;
+    noBtn.textContent = dodges === 0 ? t().no : list[(dodges - 1) % list.length];
+  }
+
+  function resetNoButton() {
+    dodges = 0;
+    noBtn.classList.remove('dodging');
+    noBtn.style.left = noBtn.style.top = '';
+    $('answers').appendChild(noBtn);
+    renderNoButton();
+  }
+
+  function dodge() {
+    dodges += 1;
+    renderNoButton();
+    // Karta ma animację i przycina zawartość, więc uciekający przycisk musi wyjść poza nią.
+    if (noBtn.parentElement !== document.body) document.body.appendChild(noBtn);
+    noBtn.classList.add('dodging');
+
+    const pad = 20;
+    const spanX = Math.max(0, innerWidth - noBtn.offsetWidth - pad * 2);
+    const spanY = Math.max(0, innerHeight - noBtn.offsetHeight - pad * 2);
+    const yes = $('yes-btn').getBoundingClientRect();
+    let x = pad;
+    let y = pad;
+    for (let i = 0; i < 20; i++) {
+      x = pad + Math.random() * spanX;
+      y = pad + Math.random() * spanY;
+      const coversYes = x < yes.right + pad && x + noBtn.offsetWidth > yes.left - pad
+        && y < yes.bottom + pad && y + noBtn.offsetHeight > yes.top - pad;
+      if (!coversYes) break;
     }
+    noBtn.style.left = `${x}px`;
+    noBtn.style.top = `${y}px`;
+  }
 
-    langToggleBtn.addEventListener('click', () => {
-        currentLang = currentLang === 'en' ? 'pl' : 'en';
-        updateLanguageUI();
-        noBtn.textContent = currentLang === 'en' ? 'NO 😢' : 'NIE 😢';
-        dodgeCount = 0;
-    });
+  noBtn.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') dodge(); });
+  noBtn.addEventListener('click', dodge);
 
-    /* ==========================================================================
-       DOM ELEMENTS
-       ========================================================================== */
-    const introScreen = document.getElementById('intro-screen');
-    const inviteScreen = document.getElementById('invite-screen');
-    const planScreen = document.getElementById('plan-screen');
-    const finalScreen = document.getElementById('final-screen');
+  /* Plan */
+  const form = $('plan-form');
+  const customDate = $('custom-date');
+  const customTime = $('custom-time');
+  let plan = null;
 
-    const startBtn = document.getElementById('start-btn');
-    const yesBtn = document.getElementById('yes-btn');
-    const submitPlanBtn = document.getElementById('submit-plan-btn');
-    const restartBtn = document.getElementById('restart-btn');
-    const copyPlanBtn = document.getElementById('copy-plan-btn');
-    const sendSmsBtn = document.getElementById('send-sms-btn');
+  // Data w strefie użytkownika; toISOString() liczy w UTC i wieczorem myli dzień.
+  const toInputDate = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 
-    // Date & Time form inputs
-    const plannerForm = document.getElementById('date-planner-form');
-    const customDayRadio = document.getElementById('custom-day-radio');
-    const customDateContainer = document.getElementById('custom-date-container');
-    const customDateInput = document.getElementById('custom-date-input');
-    const customTimeContainer = document.getElementById('custom-time-container');
-    const customTimeInput = document.getElementById('custom-time-input');
-    const timePresetBtns = document.querySelectorAll('.time-preset-btn');
-    const summaryText = document.getElementById('summary-text');
+  function daysFromNow(days) {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() + days);
+    return d;
+  }
 
-    let chosenTime = '18:00'; // Default time preset
+  function nextWeekday(weekday) {
+    const ahead = (weekday - new Date().getDay() + 7) % 7;
+    return daysFromNow(ahead || 7);
+  }
 
-    /* ==========================================================================
-       FLOATING HEARTS GENERATOR
-       ========================================================================== */
-    const heartsContainer = document.getElementById('hearts-container');
-    
-    function createHeart() {
-        const heart = document.createElement('div');
-        heart.classList.add('floating-heart');
-        heart.textContent = '❤️';
-        
-        // Random horizontal start, size, and duration
-        const startX = Math.random() * 100; // in %
-        const size = Math.random() * 1.5 + 0.8; // in rem (0.8rem to 2.3rem)
-        const duration = Math.random() * 5 + 5; // 5s to 10s
-        const delay = Math.random() * 3; // up to 3s delay
-        
-        heart.style.left = `${startX}%`;
-        heart.style.fontSize = `${size}rem`;
-        heart.style.animationDuration = `${duration}s`;
-        heart.style.animationDelay = `${delay}s`;
-        
-        // Slightly vary color using CSS filter (hue-rotate)
-        const hue = Math.floor(Math.random() * 30) - 15; // -15deg to +15deg
-        heart.style.filter = `hue-rotate(${hue}deg)`;
-        
-        heartsContainer.appendChild(heart);
-        
-        // Clean up DOM after animation completes
-        setTimeout(() => {
-            heart.remove();
-        }, (duration + delay) * 1000);
-    }
+  function syncCustomFields() {
+    const dateOn = form.elements.day.value === 'custom';
+    const timeOn = form.elements.time.value === 'custom';
+    customDate.min = toInputDate(new Date());
+    if (dateOn && !customDate.value) customDate.value = toInputDate(daysFromNow(1));
+    customDate.classList.toggle('hidden', !dateOn);
+    customTime.classList.toggle('hidden', !timeOn);
+    customDate.disabled = !dateOn;
+    customTime.disabled = !timeOn;
+    customDate.required = dateOn;
+    customTime.required = timeOn;
+  }
+  form.addEventListener('change', syncCustomFields);
+  syncCustomFields();
 
-    // Start generating hearts
-    setInterval(createHeart, 500);
-    // Create initial hearts so the screen isn't empty at start
-    for (let i = 0; i < 10; i++) {
-        createHeart();
-    }
+  function planRows() {
+    const date = plan.date.toLocaleDateString(t().locale, { weekday: 'long', day: 'numeric', month: 'long' });
+    return [[t().what, t().activity[plan.activity]], [t().when, date], [t().time, plan.time]];
+  }
 
-    /* ==========================================================================
-       SCREEN TRANSITIONS
-       ========================================================================== */
-    function showScreen(screenToShow) {
-        // Hide all screens
-        [introScreen, inviteScreen, planScreen, finalScreen].forEach(screen => {
-            screen.classList.remove('active');
-        });
-        // Show the requested one
-        screenToShow.classList.add('active');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+  const planMessage = () => [t().intro, '', ...planRows().map(([k, v]) => `${k}: ${v}`), '', t().outro].join('\n');
 
-    startBtn.addEventListener('click', () => {
-        showScreen(inviteScreen);
-    });
+  function renderPlan() {
+    $('copy-btn').textContent = t().copy;
+    if (!plan) return;
+    $('summary').replaceChildren(...planRows().flatMap(([label, value]) => {
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      dt.textContent = label;
+      dd.textContent = value;
+      return [dt, dd];
+    }));
+    $('sms-btn').href = `sms:?&body=${encodeURIComponent(planMessage())}`;
+  }
 
-    /* ==========================================================================
-       "NO" BUTTON DODGE LOGIC
-       ========================================================================== */
-    let dodgeCount = 0;
-    const noBtnTexts = {
-        en: [
-            "Are you sure? 🥺",
-            "Think again... 💖",
-            "Oh come on! 😂",
-            "Think about it! 🤫",
-            "I'll give you chocolates! 🍫",
-            "You won't click me! 😜",
-            "Still trying? 😏",
-            "I'll cry... 😭",
-            "Oh please... 👉👈",
-            "Click YES! 🥰"
-        ],
-        pl: [
-            "Na pewno? 🥺",
-            "Pomyśl jeszcze raz... 💖",
-            "Oj weź! 😂",
-            "Zastanów się! 🤫",
-            "Dam Ci czekoladki! 🍫",
-            "Nie klikniesz mnie! 😜",
-            "Ciągle próbujesz? 😏",
-            "Będę płakać... 😭",
-            "Oj no weeeź... 👉👈",
-            "Kliknij TAK! 🥰"
-        ]
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const { activity, day, time } = form.elements;
+    plan = {
+      activity: activity.value,
+      date: day.value === 'custom' ? new Date(`${customDate.value}T12:00`) : nextWeekday(Number(day.value)),
+      time: time.value === 'custom' ? customTime.value : time.value,
     };
+    renderPlan();
+    showScreen('final-screen');
+    celebrate();
+  });
 
-    function dodgeButton() {
-        noBtn.style.position = 'fixed';
-        noBtn.style.zIndex = '999';
-        
-        // Change text to something funny
-        const texts = noBtnTexts[currentLang];
-        noBtn.textContent = texts[dodgeCount % texts.length];
-        dodgeCount++;
-        
-        const btnWidth = noBtn.offsetWidth;
-        const btnHeight = noBtn.offsetHeight;
-        
-        const pad = 25;
-        const maxX = window.innerWidth - btnWidth - pad;
-        const maxY = window.innerHeight - btnHeight - pad;
-        
-        // Keep it within screen bounds
-        const randomX = Math.max(pad, Math.floor(Math.random() * maxX));
-        const randomY = Math.max(pad, Math.floor(Math.random() * maxY));
-        
-        noBtn.style.left = `${randomX}px`;
-        noBtn.style.top = `${randomY}px`;
+  $('copy-btn').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(planMessage());
+      $('copy-btn').textContent = t().copied;
+      setTimeout(() => { $('copy-btn').textContent = t().copy; }, 2000);
+    } catch {
+      prompt(t().copyFailed, planMessage());
     }
+  });
 
-    // Trigger on both mouse enter and touch start
-    noBtn.addEventListener('mouseenter', dodgeButton);
-    noBtn.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        dodgeButton();
-    });
+  $('start-btn').addEventListener('click', () => showScreen('invite-screen'));
+  $('restart-btn').addEventListener('click', () => showScreen('plan-screen'));
+  $('yes-btn').addEventListener('click', () => {
+    celebrate();
+    showScreen('plan-screen');
+  });
 
-    // Failsafe in case they manage to click it
-    noBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        dodgeButton();
-        alert(currentLang === 'en' ? "Nice try, but the answer is YES! 😉💖" : "Ładna próba, ale odpowiedź brzmi TAK! 😉💖");
-    });
+  /* Serca w tle */
+  function addHeart() {
+    if (document.hidden) return;
+    const heart = document.createElement('span');
+    heart.textContent = '❤';
+    heart.style.left = `${Math.random() * 100}%`;
+    heart.style.fontSize = `${0.8 + Math.random() * 1.3}rem`;
+    heart.style.animationDuration = `${7 + Math.random() * 6}s`;
+    heart.addEventListener('animationend', () => heart.remove());
+    $('hearts').appendChild(heart);
+  }
+  if (!reducedMotion) {
+    for (let i = 0; i < 5; i++) addHeart();
+    setInterval(addHeart, 900);
+  }
 
-    /* ==========================================================================
-       LOCAL CANVAS CONFETTI (ZERO EXTERNAL CDN)
-       ========================================================================== */
-    const confettiCanvas = document.getElementById('local-confetti-canvas');
-    const confettiCtx = confettiCanvas ? confettiCanvas.getContext('2d') : null;
-    let confettiParticles = [];
-    let confettiAnimId = null;
+  /* Konfetti */
+  const canvas = $('confetti');
+  const ctx = canvas.getContext('2d');
+  const COLORS = ['#b8324f', '#d98a96', '#e9c4c0', '#e2a93b', '#6f9a6a'];
+  let pieces = [];
+  let running = false;
 
-    function resizeConfettiCanvas() {
-        if (!confettiCanvas) return;
-        confettiCanvas.width = window.innerWidth;
-        confettiCanvas.height = window.innerHeight;
+  function celebrate() {
+    if (reducedMotion) return;
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+    for (let i = 0; i < 140; i++) {
+      const left = i % 2 === 0;
+      const angle = (left ? 60 : 120) + (Math.random() - 0.5) * 60;
+      const speed = 7 + Math.random() * 13;
+      pieces.push({
+        x: left ? 0 : canvas.width,
+        y: canvas.height * 0.75,
+        vx: Math.cos((angle * Math.PI) / 180) * speed,
+        vy: -Math.sin((angle * Math.PI) / 180) * speed,
+        size: 5 + Math.random() * 6,
+        color: COLORS[i % COLORS.length],
+        rot: Math.random() * Math.PI,
+        spin: (Math.random() - 0.5) * 0.25,
+        life: 1,
+      });
     }
-    resizeConfettiCanvas();
-    window.addEventListener('resize', resizeConfettiCanvas);
-
-    function spawnConfettiBurst({ particleCount = 40, origin = { x: 0.5, y: 0.6 }, angle = 90, spread = 60 } = {}) {
-        if (!confettiCanvas || !confettiCtx) return;
-        const colors = ['#ff4d6d', '#ff758f', '#ffb3c6', '#ffd166', '#06d6a0', '#a78bfa', '#38bdf8'];
-        const ox = origin.x * confettiCanvas.width;
-        const oy = origin.y * confettiCanvas.height;
-        for (let i = 0; i < particleCount; i++) {
-            const rad = ((angle + (Math.random() - 0.5) * spread) * Math.PI) / 180;
-            const speed = 5 + Math.random() * 9;
-            confettiParticles.push({
-                x: ox,
-                y: oy,
-                vx: Math.cos(rad) * speed,
-                vy: -Math.sin(rad) * speed - Math.random() * 3,
-                size: 5 + Math.random() * 6,
-                color: colors[i % colors.length],
-                rot: Math.random() * Math.PI * 2,
-                vrot: (Math.random() - 0.5) * 0.25,
-                life: 1
-            });
-        }
-        if (!confettiAnimId) animateLocalConfetti();
+    if (!running) {
+      running = true;
+      requestAnimationFrame(drawConfetti);
     }
+  }
 
-    function animateLocalConfetti() {
-        if (!confettiCanvas || !confettiCtx) return;
-        confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
-        confettiParticles = confettiParticles.filter(p => p.life > 0 && p.y < confettiCanvas.height + 30);
-        for (const p of confettiParticles) {
-            p.x += p.vx;
-            p.y += p.vy;
-            p.vy += 0.22;
-            p.vx *= 0.99;
-            p.rot += p.vrot;
-            p.life -= 0.012;
-            confettiCtx.save();
-            confettiCtx.globalAlpha = Math.max(0, p.life);
-            confettiCtx.translate(p.x, p.y);
-            confettiCtx.rotate(p.rot);
-            confettiCtx.fillStyle = p.color;
-            confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
-            confettiCtx.restore();
-        }
-        if (confettiParticles.length > 0) {
-            confettiAnimId = requestAnimationFrame(animateLocalConfetti);
-        } else {
-            confettiAnimId = null;
-        }
+  function drawConfetti() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    pieces = pieces.filter((p) => p.life > 0 && p.y < canvas.height + 30);
+    for (const p of pieces) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.24;
+      p.vx *= 0.99;
+      p.rot += p.spin;
+      p.life -= 0.009;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+      ctx.restore();
     }
+    running = pieces.length > 0;
+    if (running) requestAnimationFrame(drawConfetti);
+  }
 
-    /* ==========================================================================
-       "YES" BUTTON CELEBRATION
-       ========================================================================== */
-    yesBtn.addEventListener('click', () => {
-        launchConfetti();
-        
-        setTimeout(() => {
-            showScreen(planScreen);
-            spawnConfettiBurst({ particleCount: 45, angle: 60, spread: 55, origin: { x: 0, y: 0.7 } });
-            spawnConfettiBurst({ particleCount: 45, angle: 120, spread: 55, origin: { x: 1, y: 0.7 } });
-        }, 1500);
-    });
-
-    function launchConfetti() {
-        const duration = 2000;
-        const end = Date.now() + duration;
-
-        (function frame() {
-            spawnConfettiBurst({ particleCount: 3, angle: 60, spread: 60, origin: { x: 0, y: 0.8 } });
-            spawnConfettiBurst({ particleCount: 3, angle: 120, spread: 60, origin: { x: 1, y: 0.8 } });
-
-            if (Date.now() < end) {
-                requestAnimationFrame(frame);
-            }
-        }());
-    }
-
-    /* ==========================================================================
-       DATE PLANNING FORM INTERACTION
-       ========================================================================== */
-    // Monitor day selections to show/hide custom date picker
-    const dayRadios = document.querySelectorAll('input[name="day"]');
-    dayRadios.forEach(radio => {
-        radio.addEventListener('change', (e) => {
-            if (e.target.id === 'custom-day-radio') {
-                customDateContainer.style.display = 'block';
-                // Set default custom date to tomorrow
-                const tomorrow = new Date();
-                tomorrow.setDate(tomorrow.getDate() + 1);
-                customDateInput.value = tomorrow.toISOString().split('T')[0];
-                customDateInput.min = new Date().toISOString().split('T')[0]; // Can't select past
-            } else {
-                customDateContainer.style.display = 'none';
-            }
-        });
-    });
-
-    // Time presets management
-    timePresetBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-            // Remove active status
-            timePresetBtns.forEach(b => b.classList.remove('active'));
-            // Add active status to clicked
-            btn.classList.add('active');
-            
-            const selectedVal = btn.getAttribute('data-time');
-            if (selectedVal === 'custom') {
-                customTimeContainer.style.display = 'block';
-                chosenTime = customTimeInput.value;
-            } else {
-                customTimeContainer.style.display = 'none';
-                chosenTime = selectedVal;
-            }
-        });
-    });
-
-    customTimeInput.addEventListener('input', (e) => {
-        chosenTime = e.target.value;
-    });
-
-    /* ==========================================================================
-       PLAN FORM SUBMIT
-       ========================================================================== */
-    submitPlanBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        
-        // 1. Get Activity
-        const activityVal = document.querySelector('input[name="activity"]:checked').value;
-        const mapActivity = {
-            coffee: { en: "delicious coffee and dessert", pl: "pyszną kawę i deser" },
-            dinner: { en: "romantic dinner", pl: "romantyczną kolację" },
-            walk: { en: "walk and ice cream", pl: "spacer i lody" },
-            surprise: { en: "surprise date", pl: "randkę-niespodziankę" }
-        };
-        const activityStr = currentLang === 'en' ? mapActivity[activityVal].en : mapActivity[activityVal].pl;
-        
-        // 2. Get Day
-        const dayRadio = document.querySelector('input[name="day"]:checked');
-        let dayString = '';
-        if (dayRadio.id === 'custom-day-radio') {
-            const rawDate = customDateInput.value;
-            if (rawDate) {
-                const dateObj = new Date(rawDate);
-                const options = { weekday: 'long', month: 'long', day: 'numeric' };
-                if (currentLang === 'en') {
-                    dayString = `on ${dateObj.toLocaleDateString('en-US', options)}`;
-                } else {
-                    dayString = `w ${dateObj.toLocaleDateString('pl-PL', options)}`;
-                }
-            } else {
-                dayString = currentLang === 'en' ? "on the selected date" : "w wybranym terminie";
-            }
-        } else {
-            const mapDay = {
-                friday: { en: "this coming Friday", pl: "najbliższy piątek" },
-                saturday: { en: "this coming Saturday", pl: "najbliższą sobotę" },
-                sunday: { en: "this coming Sunday", pl: "najbliższą niedzielę" }
-            };
-            dayString = currentLang === 'en' ? mapDay[dayRadio.value].en : `w ${mapDay[dayRadio.value].pl}`;
-        }
-        
-        // 3. Get Time
-        const timeString = chosenTime;
-
-        function renderSummaryLines(lines) {
-            summaryText.textContent = '';
-            lines.forEach(([label, value], idx) => {
-                const strong = document.createElement('strong');
-                strong.textContent = label + ' ';
-                summaryText.appendChild(strong);
-                summaryText.appendChild(document.createTextNode(value));
-                if (idx < lines.length - 1) {
-                    summaryText.appendChild(document.createElement('br'));
-                }
-            });
-        }
-
-        let waMsg;
-        if (currentLang === 'en') {
-            renderSummaryLines([
-                ['What:', `For ${activityStr}`],
-                ['When:', dayString.replace(/^on\s+/, '')],
-                ['At what time:', `at ${timeString}`]
-            ]);
-            waMsg = `Hey! Date invitation accepted! 😍\n\nDate plan:\n✨ We are going for ${activityStr}\n📅 ${dayString}\n⏰ Time: ${timeString}\n\nCan't wait! 🥰`;
-        } else {
-            renderSummaryLines([
-                ['Co:', `Na ${activityStr}`],
-                ['Kiedy:', dayString.replace(/^w\s+/, '')],
-                ['O której:', `o ${timeString}`]
-            ]);
-            waMsg = `Hej! Zaproszenie na randkę przyjęte! 😍\n\nPlan spotkania:\n✨ Idziemy na ${activityStr}\n📅 ${dayString}\n⏰ Godzina: ${timeString}\n\nJuż nie mogę się doczekać! 🥰`;
-        }
-        
-        showScreen(finalScreen);
-        launchConfetti();
-
-        if (copyPlanBtn) {
-            copyPlanBtn.onclick = async () => {
-                try {
-                    if (navigator.clipboard && navigator.clipboard.writeText) {
-                        await navigator.clipboard.writeText(waMsg);
-                    } else {
-                        const ta = document.createElement('textarea');
-                        ta.value = waMsg;
-                        ta.style.position = 'fixed';
-                        ta.style.opacity = '0';
-                        document.body.appendChild(ta);
-                        ta.select();
-                        document.execCommand('copy');
-                        ta.remove();
-                    }
-                    const labelSpan = copyPlanBtn.querySelector('span');
-                    if (labelSpan) {
-                        const prev = labelSpan.textContent;
-                        labelSpan.textContent = currentLang === 'en' ? 'Copied! ✅' : 'Skopiowano! ✅';
-                        setTimeout(() => { labelSpan.textContent = prev; }, 2000);
-                    }
-                } catch {
-                    alert(waMsg);
-                }
-            };
-        }
-
-        sendSmsBtn.onclick = () => {
-            const labelSpan = sendSmsBtn.querySelector('span');
-            if (!labelSpan || sendSmsBtn.disabled) return;
-            const prev = labelSpan.textContent;
-            sendSmsBtn.disabled = true;
-            labelSpan.textContent = currentLang === 'en' ? 'Sending...' : 'Wysyłanie...';
-            setTimeout(() => {
-                labelSpan.textContent = currentLang === 'en' ? 'SMS sent! 💌' : 'SMS wysłany! 💌';
-                spawnConfettiBurst({ particleCount: 40, angle: 90, spread: 70, origin: { x: 0.5, y: 0.7 } });
-                setTimeout(() => {
-                    labelSpan.textContent = prev;
-                    sendSmsBtn.disabled = false;
-                }, 2200);
-            }, 600);
-        };
-    });
-
-    /* ==========================================================================
-       RESET BUTTON
-       ========================================================================== */
-    restartBtn.addEventListener('click', () => {
-        // Reset "no" button styling and text
-        noBtn.style.position = 'static';
-        noBtn.style.left = 'auto';
-        noBtn.style.top = 'auto';
-        noBtn.textContent = currentLang === 'en' ? 'NO 😢' : 'NIE 😢';
-        dodgeCount = 0;
-        
-        // Go back to the planning screen
-        showScreen(planScreen);
-    });
+  /* Język */
+  function applyLanguage() {
+    document.title = t().title;
+    renderNoButton();
+    renderPlan();
+  }
+  VibeLang.onChange(applyLanguage);
+  applyLanguage();
 });

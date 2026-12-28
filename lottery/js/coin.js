@@ -9,37 +9,35 @@ class CoinEngine {
     this.onSpinComplete = null;
   }
 
-  flip(customSide = null) {
+  flip() {
     if (this.isFlipping || !this.coinEl) return;
 
     this.isFlipping = true;
     if (window.soundEngine) window.soundEngine.playCoinFlip();
 
     // Losowanie wyniku (0 = Orzeł, 1 = Reszka)
-    const resultSide = customSide !== null ? customSide : (Math.random() > 0.5 ? 1 : 0);
+    const resultSide = Math.random() < 0.5 ? 0 : 1;
 
     // Kąt obrotu: minimum 5 pełnych obrotów (1800 deg) + poprawny kąt dla wyniku
     const extraRotations = 5 * 360;
-    const targetDeg = resultSide === 1 ? extraRotations + 180 : extraRotations;
+    const shownSide = (this.currentRotation / 180) % 2;
+    const targetDeg = extraRotations + (shownSide === resultSide ? 0 : 180);
     this.currentRotation += targetDeg;
 
-    this.coinEl.style.transition = 'transform 2.5s cubic-bezier(0.25, 1, 0.5, 1)';
-    this.coinEl.style.transform = `translateY(-140px) rotateY(${this.currentRotation}deg)`;
+    const from = this.currentRotation - targetDeg;
+    const animation = this.coinEl.animate([
+      { transform: `translateY(0) rotateY(${from}deg)`, easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' },
+      { transform: `translateY(-120px) rotateY(${from + targetDeg * 0.6}deg)`, easing: 'cubic-bezier(0.5, 0, 0.8, 0.6)' },
+      { transform: `translateY(0) rotateY(${this.currentRotation}deg)` }
+    ], { duration: 2200 });
+    this.coinEl.style.transform = `rotateY(${this.currentRotation}deg)`;
 
-    setTimeout(() => {
-      // Powrót w dół po osiągnięciu szczytu
-      this.coinEl.style.transform = `translateY(0px) rotateY(${this.currentRotation}deg)`;
-    }, 1200);
-
-    setTimeout(() => {
+    animation.onfinish = () => {
       this.isFlipping = false;
-      const headsText = window.i18n ? window.i18n.t('coinHeadsResult') : 'ORZEŁ 🦅';
-      const tailsText = window.i18n ? window.i18n.t('coinTailsResult') : 'RESZKA 🪙';
-      const resultText = resultSide === 0 ? headsText : tailsText;
-      if (this.onSpinComplete) {
-        this.onSpinComplete({ text: resultText }, resultSide);
-      }
-    }, 2500);
+      window.soundEngine.playCoinLand();
+      const text = window.i18n.t(resultSide === 0 ? 'coinHeadsResult' : 'coinTailsResult');
+      if (this.onSpinComplete) this.onSpinComplete({ text });
+    };
   }
 }
 

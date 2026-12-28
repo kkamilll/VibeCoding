@@ -2,24 +2,20 @@
  * App - Główna logika i obsługa Multi-Mode Centrum Losowań
  */
 document.addEventListener('DOMContentLoaded', () => {
-  // 1. Domyślny Stan Aplikacji
-  const DEFAULT_ITEMS = [
-    { id: '1', text: 'Pizza 🍕', color: '' },
-    { id: '2', text: 'Burger 🍔', color: '' },
-    { id: '3', text: 'Sushi 🍣', color: '' },
-    { id: '4', text: 'Kebab 🥙', color: '' },
-    { id: '5', text: 'Sałatka 🥗', color: '' },
-    { id: '6', text: 'Tacos 🌮', color: '' }
-  ];
+  const MAX_ITEMS = 200;
+  const MAX_TEXT = 100;
+  const t = (key) => window.i18n.t(key);
+  let idCounter = 0;
 
-  const PRESETS = {
-    lunch: ['Pizza 🍕', 'Burger 🍔', 'Sushi 🍣', 'Kebab 🥙', 'Sałatka 🥗', 'Tacos 🌮', 'Pasta 🍝', 'Ramen 🍜'],
-    yesno: ['Tak! ✅', 'Nie ❌', 'Zdecydowanie Tak! 🌟', 'Może jutro ⏳', 'Zapytaj ponownie ❓', 'Zrób to! 🚀'],
-    chores: ['Osoba 1 👤', 'Osoba 2 👤', 'Osoba 3 👤', 'Wszyscy razem 🤝'],
-    numbers: ['Liczba 1', 'Liczba 2', 'Liczba 3', 'Liczba 4', 'Liczba 5', 'Liczba 6', 'Liczba 7', 'Liczba 8', 'Liczba 9', 'Liczba 10'],
-    'truth-dare': ['Prawda 🤫', 'Wyzwanie ⚡', 'Prawda 🤫', 'Wyzwanie ⚡', 'Pytanie od sąsiada ❓', 'Podwójne wyzwanie 🔥'],
-    movies: ['Komedia 🎭', 'Horror 👻', 'Sci-Fi 🚀', 'Akcja 💥', 'Dramat 🎬', 'Animacja 🎨', 'Dokument 📹']
-  };
+  function toItems(texts) {
+    return texts
+      .map(text => String(text).trim().slice(0, MAX_TEXT))
+      .filter(Boolean)
+      .slice(0, MAX_ITEMS)
+      .map(text => ({ id: `${Date.now()}-${idCounter++}`, text, color: '' }));
+  }
+
+  const DEFAULT_ITEMS = toItems(window.i18n.presets().lunch.slice(0, 6));
 
   function safeLoadJson(key, fallback) {
     try {
@@ -31,6 +27,8 @@ document.addEventListener('DOMContentLoaded', () => {
       return fallback;
     }
   }
+
+  const MODE_NAMES = { wheel: 'modeWheel', bottle: 'modeBottle', lottery: 'modeLottery', coin: 'modeCoin' };
 
   const savedItems = safeLoadJson('wheel_items', DEFAULT_ITEMS);
   const savedHistory = safeLoadJson('wheel_history', []);
@@ -51,17 +49,21 @@ document.addEventListener('DOMContentLoaded', () => {
       ? savedHistory
           .filter(h => h && typeof h.winner === 'string')
           .slice(0, 50)
-          .map(h => ({ winner: h.winner.slice(0, 140), time: String(h.time || '').slice(0, 20) }))
+          .map(h => ({
+            winner: h.winner.slice(0, 140),
+            mode: MODE_NAMES[h.mode] ? h.mode : '',
+            time: String(h.time || '').slice(0, 20)
+          }))
       : [],
     settings: {
       duration: Number.isFinite(Number(savedSettings.duration)) ? Math.min(15, Math.max(3, Number(savedSettings.duration))) : 5,
       autoRemove: Boolean(savedSettings.autoRemove),
       sound: savedSettings.sound !== undefined ? Boolean(savedSettings.sound) : true,
       tts: savedSettings.tts !== undefined ? Boolean(savedSettings.tts) : true,
-      palette: ['vibrant', 'neon', 'pastel', 'gold'].includes(savedSettings.palette) ? savedSettings.palette : 'vibrant'
+      palette: ['vibrant', 'retro', 'pastel', 'gold'].includes(savedSettings.palette) ? savedSettings.palette : 'vibrant'
     },
     activeMode: 'mode-wheel',
-    lastWinnerIndex: -1
+    lastWinnerId: null
   };
 
   // 2. Inicjalizacja Wszystkich Silników Losowania
@@ -78,6 +80,7 @@ document.addEventListener('DOMContentLoaded', () => {
     bottle.setSpinDuration(state.settings.duration);
     bottle.setItems(state.items);
 
+    lottery.setSpinDuration(state.settings.duration);
     lottery.setItems(state.items);
   }
 
@@ -186,8 +189,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const removeBtn = document.createElement('button');
         removeBtn.className = 'btn-remove-item';
         removeBtn.setAttribute('data-index', String(index));
-        removeBtn.title = 'Usuń opcję';
-        removeBtn.textContent = '✕';
+        removeBtn.title = t('removeItem');
+        removeBtn.setAttribute('aria-label', `${t('removeItem')}: ${item.text}`);
+        const icon = document.createElement('span');
+        icon.className = 'ico ico-close';
+        removeBtn.appendChild(icon);
 
         actions.appendChild(removeBtn);
         li.appendChild(left);
@@ -211,13 +217,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function addItem(text) {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-    state.items.push({
-      id: Date.now().toString() + Math.random().toString(36).substr(2, 4),
-      text: trimmed,
-      color: ''
-    });
+    const [item] = toItems([text]);
+    if (!item) return;
+    if (state.items.length >= MAX_ITEMS) {
+      alert(t('limitReached'));
+      return;
+    }
+    state.items.push(item);
     newItemInput.value = '';
     renderItems();
   }
@@ -234,6 +240,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (val && state.items[idx]) {
         state.items[idx].text = val;
         renderItems();
+      } else if (state.items[idx]) {
+        e.target.value = state.items[idx].text;
       }
     }
   });
@@ -249,7 +257,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   btnClearItems.addEventListener('click', () => {
     if (state.items.length === 0) return;
-    if (confirm('Czy na pewno chcesz usunąć wszystkie elementy?')) {
+    if (confirm(t('confirmClear'))) {
       state.items = [];
       renderItems();
     }
@@ -270,25 +278,20 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   btnSaveBulk.addEventListener('click', () => {
-    const lines = bulkTextarea.value.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-    state.items = lines.map((text, idx) => ({
-      id: (Date.now() + idx).toString(),
-      text: text,
-      color: ''
-    }));
+    state.items = toItems(bulkTextarea.value.split('\n'));
     renderItems();
     modalBulk.classList.add('hidden');
   });
 
   btnExportJson.addEventListener('click', () => {
     if (state.items.length === 0) {
-      alert('Brak elementów do wyeksportowania!');
+      alert(t('nothingToExport'));
       return;
     }
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state.items, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", "elementy_losowania.json");
+    downloadAnchor.setAttribute("download", t('exportName'));
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
@@ -300,33 +303,30 @@ document.addEventListener('DOMContentLoaded', () => {
     const file = e.target.files[0];
     if (!file) return;
     if (file.size > 512 * 1024) {
-      alert('Plik jest zbyt duży (maks. 512 KB).');
+      alert(t('fileTooBig'));
       fileImportInput.value = '';
       return;
     }
     const reader = new FileReader();
     reader.onload = (event) => {
+      const content = String(event.target.result || '');
+      let texts;
       try {
-        const content = String(event.target.result || '');
         const parsed = JSON.parse(content);
         if (Array.isArray(parsed)) {
-          const sanitized = parsed
-            .slice(0, 200)
-            .map((item, idx) => {
-              const rawText = typeof item === 'string' ? item : (item && typeof item.text === 'string' ? item.text : `Opcja ${idx + 1}`);
-              const text = rawText.trim().slice(0, 100);
-              const color = item && typeof item.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(item.color) ? item.color : '';
-              return text ? { id: String(Date.now() + idx), text, color } : null;
-            })
-            .filter(Boolean);
-          if (sanitized.length > 0) {
-            state.items = sanitized;
-            renderItems();
-          }
+          texts = parsed.map(item => (item && typeof item === 'object' ? item.text : item))
+            .filter(text => typeof text === 'string' || typeof text === 'number');
         }
       } catch {
-        alert('Błąd wczytywania pliku JSON. Upewnij się, że plik ma poprawny format.');
+        if (/\.txt$/i.test(file.name)) texts = content.split('\n');
       }
+      const items = toItems(texts || []);
+      if (items.length === 0) {
+        alert(t('fileInvalid'));
+        return;
+      }
+      state.items = items;
+      renderItems();
     };
     reader.readAsText(file);
     fileImportInput.value = '';
@@ -352,48 +352,46 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.querySelectorAll('.preset-card').forEach(card => {
     card.addEventListener('click', () => {
-      const key = card.getAttribute('data-preset');
-      if (PRESETS[key]) {
-        state.items = PRESETS[key].map((text, idx) => ({
-          id: (Date.now() + idx).toString(),
-          text: text,
-          color: ''
-        }));
-        renderItems();
-        document.querySelector('[data-tab="tab-items"]').click();
-      }
+      state.items = toItems(window.i18n.presets()[card.dataset.preset]);
+      renderItems();
+      document.querySelector('[data-tab="tab-items"]').click();
     });
   });
 
   // 5. Reakcja na Zwycięstwo w dowolnym trybie
-  function handleWin(winnerItem, winnerIndex, modeName = 'Koło') {
-    state.lastWinnerIndex = winnerIndex;
-    const winnerName = winnerItem ? winnerItem.text : 'Brak wyników';
+  function handleWin(winnerItem, mode) {
+    if (!winnerItem) return;
+    const fromList = mode !== 'coin';
+    const winnerName = winnerItem.text;
+    state.lastWinnerId = fromList ? winnerItem.id : null;
     winnerText.textContent = winnerName;
 
-    if (state.settings.sound && window.soundEngine) window.soundEngine.playFanfare();
-    if (state.settings.tts && window.soundEngine) window.soundEngine.speakWinner(winnerName);
-    if (window.confettiEngine) window.confettiEngine.launch();
+    if (state.settings.sound) window.soundEngine.playFanfare();
+    if (state.settings.tts) window.soundEngine.speakWinner(winnerName);
+    window.confettiEngine.launch();
 
-    const now = new Date();
-    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    state.history.unshift({ winner: `${winnerName} (${modeName})`, time: timeStr });
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    state.history.unshift({ winner: winnerName, mode, time });
+    state.history.length = Math.min(state.history.length, 50);
     renderHistory();
 
-    modalWinner.classList.remove('hidden');
+    // Moneta nie korzysta z listy, a przy auto-usuwaniu element znika sam.
+    btnRemoveWinner.classList.toggle('hidden', !fromList || state.settings.autoRemove);
+    if (fromList && state.settings.autoRemove) removeItem(winnerItem.id);
 
-    if (state.settings.autoRemove && winnerIndex >= 0 && winnerIndex < state.items.length) {
-      setTimeout(() => {
-        state.items.splice(winnerIndex, 1);
-        renderItems();
-      }, 500);
-    }
+    modalWinner.classList.remove('hidden');
+    btnSpinAgain.focus();
   }
 
-  wheel.onSpinComplete = (item, idx) => handleWin(item, idx, 'Koło Fortuny');
-  bottle.onSpinComplete = (item, idx) => handleWin(item, idx, 'Butelka');
-  lottery.onSpinComplete = (item, idx) => handleWin(item, idx, 'Loteria');
-  coin.onSpinComplete = (item, idx) => handleWin(item, idx, 'Moneta');
+  function removeItem(id) {
+    state.items = state.items.filter(item => item.id !== id);
+    renderItems();
+  }
+
+  wheel.onSpinComplete = (item) => handleWin(item, 'wheel');
+  bottle.onSpinComplete = (item) => handleWin(item, 'bottle');
+  lottery.onSpinComplete = (item) => handleWin(item, 'lottery');
+  coin.onSpinComplete = (item) => handleWin(item, 'coin');
 
   function triggerSpinForActiveMode() {
     if (state.activeMode === 'mode-wheel') wheel.spin();
@@ -408,18 +406,16 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   document.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-    if (e.code === 'Space' || e.code === 'Enter') {
-      e.preventDefault();
-      if (!modalWinner.classList.contains('hidden')) {
-        modalWinner.classList.add('hidden');
-        triggerSpinForActiveMode();
-      } else {
-        triggerSpinForActiveMode();
-      }
-    } else if (e.code === 'Escape') {
+    if (e.code === 'Escape') {
       document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+      return;
     }
+    if (e.code !== 'Space' && e.code !== 'Enter') return;
+    // Pola i przyciski obsługują te klawisze same; przy otwartym oknie nie losujemy w tle.
+    if (e.repeat || e.target.closest('input, textarea, select, button, a')) return;
+    if (document.querySelector('.modal-backdrop:not(.hidden)')) return;
+    e.preventDefault();
+    triggerSpinForActiveMode();
   });
 
   // Triggerowanie losowań dla każdego trybu
@@ -437,10 +433,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('coin-3d').addEventListener('click', () => coin.flip());
 
   btnRemoveWinner.addEventListener('click', () => {
-    if (state.lastWinnerIndex >= 0 && state.lastWinnerIndex < state.items.length) {
-      state.items.splice(state.lastWinnerIndex, 1);
-      renderItems();
-    }
+    if (state.lastWinnerId) removeItem(state.lastWinnerId);
     modalWinner.classList.add('hidden');
   });
 
@@ -462,7 +455,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const winnerSpan = document.createElement('span');
         winnerSpan.className = 'history-winner';
-        winnerSpan.textContent = `🏅 ${h.winner}`;
+        winnerSpan.textContent = h.mode ? `${h.winner} · ${t(MODE_NAMES[h.mode])}` : h.winner;
 
         const timeSpan = document.createElement('span');
         timeSpan.className = 'history-time';
@@ -495,6 +488,7 @@ document.addEventListener('DOMContentLoaded', () => {
     spinDurationVal.textContent = `${val}s`;
     wheel.setSpinDuration(val);
     bottle.setSpinDuration(val);
+    lottery.setSpinDuration(val);
     saveState();
   });
 
@@ -515,8 +509,7 @@ document.addEventListener('DOMContentLoaded', () => {
     soundEffectsInput.checked = enabled;
     if (window.soundEngine) window.soundEngine.enabled = enabled;
 
-    btnSoundToggle.textContent = enabled ? '🔊' : '🔇';
-    btnSoundToggle.style.color = enabled ? 'var(--text-main)' : 'var(--accent-danger)';
+    btnSoundToggle.classList.toggle('is-muted', !enabled);
     saveState();
   }
 
@@ -540,18 +533,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  const btnLangToggle = document.getElementById('btn-lang-toggle');
-  if (btnLangToggle) {
-    btnLangToggle.addEventListener('click', () => {
-      const nextLang = window.i18n.lang === 'pl' ? 'en' : 'pl';
-      window.i18n.setLang(nextLang);
-    });
-  }
-
-  if (window.i18n) {
+  VibeLang.onChange((lang, previous) => {
+    // Nieruszony szablon tłumaczymy razem z interfejsem, własnych wpisów nie zmieniamy.
+    const texts = state.items.map(item => item.text);
+    const before = window.i18n.presets(previous);
+    const key = Object.keys(before).find(k => texts.length > 1 && texts.every((text, i) => text === before[k][i]));
+    if (key) state.items = toItems(window.i18n.presets(lang)[key].slice(0, texts.length));
     window.i18n.apply();
-  }
+    renderItems();
+    renderHistory();
+  });
 
+  window.i18n.apply();
   renderItems();
   renderHistory();
   updateSoundState(state.settings.sound);

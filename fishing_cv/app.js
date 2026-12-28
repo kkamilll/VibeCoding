@@ -1,6 +1,6 @@
 /**
  * Catch My CV - Interactive Web App Logic
- * Enhanced with hilarious fishing loot table, Web Audio API sound synthesis, and dual-language (EN/PL) support.
+ * Pętla gry w SVG, dźwięk z Web Audio API, treść CV po polsku i angielsku.
  */
 
 // Game State Enum
@@ -20,8 +20,8 @@ const STATE = {
 let currentState = STATE.INTRO;
 let isMuted = false;
 let audioController = null;
-let currentLang = 'en'; // 'en' | 'pl'
-let castCount = 0;
+let currentLang = VibeLang.current;
+let catchCount = 0;
 
 // Game State Variables
 let rodTip = { x: 0, y: 0 };
@@ -47,9 +47,8 @@ const TRANSLATIONS = {
     en: {
         introTitle: "Catch My CV",
         introText: "Welcome to my interactive portfolio! Cast your fishing rod, be patient, and see what secrets lie in the deep ocean.",
-        audioNotice: "This application uses Web Audio API real-time sound synthesis to generate immersive atmospheric audio effects.",
-        btnSound: "Play with Sound 🔊",
-        btnSilent: "Play Silent 🔇",
+        btnSound: "Play with sound",
+        btnSilent: "Play muted",
         statusIdle: "Click the button below to cast your fishing rod...",
         statusCasting: "Line in the air...",
         statusWaiting: "Calm waters... Waiting for a bite...",
@@ -57,13 +56,16 @@ const TRANSLATIONS = {
         btnCast: "Cast Line 🎣",
         btnHook: "HOOK IT! 🎣",
         btnReeling: "Reeling...",
+        btnWait: "Wait for it...",
+        itemTitle: "That is not a CV...",
+        btnRecast: "Try again 🎣",
         statusEscaped: "Oops... The fish got away. Try casting again!",
         statusReeling: "Reeling in your catch!",
         statusBack: "Back at the sea. Cast again to discover more secret catches!",
         actionHintBottle: "Click the bottle to extract the scroll!",
         actionHintScroll: "Click the wax seal to unroll the CV!",
         btnCloseCv: "↩ Roll up & toss into water",
-        btnPrintCv: "Download PDF 📄",
+        btnPrintCv: "Save as PDF",
         cvSubtitle: "Creative Web Developer & UX/UI Designer",
         cvAboutTitle: "About Me",
         cvAboutText: "I am passionate about building interactive web experiences where code meets design and fluid animation. I specialize in modern JavaScript, advanced CSS/HTML, and framework ecosystems (React, Next.js). I believe every website should tell a unique story – just like the one where you caught my CV!",
@@ -80,7 +82,6 @@ const TRANSLATIONS = {
         cvSkillsTitle: "Skills",
         cvEduTitle: "Education",
         cvEduDegree: "Master of Computer Science",
-        cvEduDegree2: "Master's Degree, Computer Science (2018 - 2020)",
         cvEduSchool: "Gdansk University of Technology (2017 - 2022)",
         cvEduSpec: "Specialization: Software Engineering & Database Systems",
         cvLangTitle: "Languages",
@@ -89,29 +90,31 @@ const TRANSLATIONS = {
         cvAgreement: "I hereby give consent for my personal data to be processed for recruitment purposes."
     },
     pl: {
-        introTitle: "Złów Moje CV",
+        introTitle: "Złów moje CV",
         introText: "Witaj w moim interaktywnym portfolio! Zarzuć wędkę, wykaż się cierpliwością i zobacz, jakie skarby kryją się w głębinach oceanu.",
-        audioNotice: "Aplikacja wykorzystuje syntezę dźwięku Web Audio API w czasie rzeczywistym, tworząc klimatyczne efekty dźwiękowe.",
-        btnSound: "Graj z Dźwiękiem 🔊",
-        btnSilent: "Graj Wyciszony 🔇",
+        btnSound: "Graj z dźwiękiem",
+        btnSilent: "Graj bez dźwięku",
         statusIdle: "Kliknij przycisk poniżej, aby zarzucić wędkę...",
         statusCasting: "Spławik leci w powietrzu...",
         statusWaiting: "Spokojna woda... Czekamy na branie...",
         statusBiting: "MAMY BRANIE! Zaciągaj szybko! 🎣",
-        btnCast: "Zarzuć Wędkę 🎣",
+        btnCast: "Zarzuć wędkę 🎣",
         btnHook: "ZACIĄGAJ! 🎣",
         btnReeling: "Zwijanie...",
+        btnWait: "Czekaj...",
+        itemTitle: "Pudło! To nie CV...",
+        btnRecast: "Spróbuj ponownie 🎣",
         statusEscaped: "Ups... Ryba uciekła z haczyka. Spróbuj ponownego rzutu!",
         statusReeling: "Zwijamy żyłkę z wyłowionym skarbem!",
         statusBack: "Powrót na morze. Zarzuć ponownie, by odkryć kolejne znaleziska!",
         actionHintBottle: "Kliknij butelkę, aby wyciągnąć zwój z CV!",
         actionHintScroll: "Kliknij pieczęć lakową, aby rozwinąć pergamin!",
         btnCloseCv: "↩ Zwiń pergamin i wrzuć do wody",
-        btnPrintCv: "Pobierz PDF 📄",
+        btnPrintCv: "Zapisz jako PDF",
         cvSubtitle: "Kreatywny Programista Webowy & Projektant UX/UI",
-        cvAboutTitle: "O Mnie",
-        cvAboutText: "Tworzę interaktywne doświadczenia internetowe, łącząc czysty kod, nowoczesny design i płynne animacje. Specjalizuję się w JavaScript (ES6+), advanced CSS/HTML oraz ekosystemie React/Next.js. Wierzę, że każda strona powinna opowiadać wyjątkową historię – dokładnie taką jak ta, w której właśnie wyłowiłeś moje CV!",
-        cvExpTitle: "Doświadczenie Zawodowe",
+        cvAboutTitle: "O mnie",
+        cvAboutText: "Tworzę interaktywne doświadczenia internetowe, łącząc czysty kod, nowoczesny design i płynne animacje. Specjalizuję się w JavaScript (ES6+), zaawansowanym CSS/HTML oraz ekosystemie React/Next.js. Wierzę, że każda strona powinna opowiadać wyjątkową historię – dokładnie taką jak ta, w której właśnie wyłowiłeś moje CV!",
+        cvExpTitle: "Doświadczenie",
         cvExp1Role: "Senior Creative Developer",
         cvExp1Company: 'Studio Kreatywne "Antigravity Dev"',
         cvExp1Desc: "Projektowanie i rozwój zaawansowanych aplikacji webowych z animacjami 2D/3D (Three.js, GSAP). Prowadzenie architektury front-endu i optymalizacja wydajności.",
@@ -120,11 +123,10 @@ const TRANSLATIONS = {
         cvExp2Desc: "Tworzenie aplikacji w React.js, integracja z REST/GraphQL API. Ścisła współpraca z zespołami UI/UX nad wdrażaniem dynamicznych systemów designu.",
         cvExp3Role: "Junior Web Developer",
         cvExp3Company: 'Agencja Interaktywna "BlueOcean"',
-        cvExp3Desc: "Kodowanie responzywnych landing page'i, dostosowywanie motywów WordPress oraz optymalizacja HTML/CSS pod kątem SEO i szybkości ładowania.",
+        cvExp3Desc: "Kodowanie responsywnych landing page'i, dostosowywanie motywów WordPress oraz optymalizacja HTML/CSS pod kątem SEO i szybkości ładowania.",
         cvSkillsTitle: "Umiejętności",
         cvEduTitle: "Edukacja",
         cvEduDegree: "Magister Inżynier Informatyki",
-        cvEduDegree2: "Magister, Informatyka (2018 - 2020)",
         cvEduSchool: "Politechnika Gdańska (2017 - 2022)",
         cvEduSpec: "Specjalizacja: Inżynieria Oprogramowania i Systemy Baz Danych",
         cvLangTitle: "Języki",
@@ -138,15 +140,11 @@ const TRANSLATIONS = {
 const btnStartAudio = document.getElementById('btn-start-audio');
 const btnStartSilent = document.getElementById('btn-start-silent');
 const introOverlay = document.getElementById('intro-overlay');
-const topControls = document.getElementById('top-controls');
-const langToggle = document.getElementById('lang-toggle');
 const audioToggle = document.getElementById('audio-toggle');
 const uiPanel = document.getElementById('ui-panel');
 const gameStatus = document.getElementById('game-status');
 const btnAction = document.getElementById('btn-action');
 const gameScene = document.getElementById('game-scene');
-const starsGroup = document.getElementById('stars');
-const boatGroup = document.getElementById('boat-group');
 const boatRocker = document.getElementById('boat-rocker');
 const fishingRod = document.getElementById('fishing-rod');
 const fishingLine = document.getElementById('fishing-line');
@@ -415,36 +413,30 @@ class SynthesizedAudioController {
 /* ========================================================================= */
 /* 2. INITIALIZATION & SETUP                                                 */
 /* ========================================================================= */
+// Na wąskich ekranach kadr obejmuje łódkę i miejsce rzutu, a nie środek sceny.
+let castRange = [680, 880];
+function fitScene() {
+    const aspect = window.innerWidth / window.innerHeight;
+    if (aspect < 1.2) {
+        const width = 640;
+        const height = width / aspect;
+        gameScene.setAttribute('viewBox', `150 ${560 - height * 0.55} ${width} ${height}`);
+        castRange = [560, 700];
+    } else {
+        gameScene.setAttribute('viewBox', '0 0 1200 800');
+        castRange = [680, 880];
+    }
+}
+
 window.addEventListener('DOMContentLoaded', () => {
+    fitScene();
+    window.addEventListener('resize', fitScene);
     audioController = new SynthesizedAudioController();
-    generateStars();
     generateBubbles();
     setupEventListeners();
     applyLanguage(currentLang);
     animateGameLoop();
 });
-
-// Generate dynamic blinking stars in background
-function generateStars() {
-    for (let i = 0; i < 60; i++) {
-        const cx = Math.random() * 1200;
-        const cy = Math.random() * 420;
-        const r = Math.random() * 0.9 + 0.4;
-        const opacity = Math.random() * 0.6 + 0.4;
-        const blinkDelay = Math.random() * 4;
-        
-        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-        circle.setAttribute('cx', cx);
-        circle.setAttribute('cy', cy);
-        circle.setAttribute('r', r);
-        circle.setAttribute('fill', '#ffffff');
-        circle.setAttribute('opacity', opacity);
-        circle.style.animation = `blinkStatus ${Math.random() * 2 + 2}s infinite alternate`;
-        circle.style.animationDelay = `${blinkDelay}s`;
-        
-        starsGroup.appendChild(circle);
-    }
-}
 
 // Generate underwater rising bubbles
 function generateBubbles() {
@@ -485,33 +477,18 @@ function setupEventListeners() {
         startGame();
     });
 
-    // Language Toggle
-    langToggle.addEventListener('click', () => {
-        currentLang = currentLang === 'en' ? 'pl' : 'en';
-        applyLanguage(currentLang);
-    });
+    VibeLang.onChange(applyLanguage);
 
     // Mute button
     audioToggle.addEventListener('click', () => {
-        isMuted = !isMuted;
-        audioController.setMute(isMuted);
-        
-        const soundOnIcon = audioToggle.querySelector('.icon-sound-on');
-        const soundOffIcon = audioToggle.querySelector('.icon-sound-off');
-        
-        if (isMuted) {
-            soundOnIcon.classList.add('hidden');
-            soundOffIcon.classList.remove('hidden');
-        } else {
-            soundOnIcon.classList.remove('hidden');
-            soundOffIcon.classList.add('hidden');
-        }
+        audioController.setMute(!isMuted);
+        audioController.resume();
+        audioToggle.classList.toggle('is-muted', isMuted);
     });
 
     // Action button & SVG scene click
     btnAction.addEventListener('click', handleActionClick);
-    gameScene.addEventListener('click', (e) => {
-        if (e.target.closest('#ui-panel') || e.target.closest('#top-controls')) return;
+    gameScene.addEventListener('click', () => {
         if (currentState === STATE.IDLE || currentState === STATE.BITING) {
             handleActionClick();
         }
@@ -535,25 +512,21 @@ function setupEventListeners() {
     
     // Print/Save PDF
     btnPrintCv.addEventListener('click', () => {
-        const skillFills = document.querySelectorAll('.skill-bar-fill');
-        skillFills.forEach(fill => {
-            if (fill.dataset.targetWidth) {
-                fill.style.width = fill.dataset.targetWidth;
-            }
-        });
+        setSkillLevels(true);
         window.print();
     });
 }
 
+const STATE_TEXT = {
+    [STATE.CASTING]: ['btnWait', 'statusCasting'],
+    [STATE.WAITING]: ['btnWait', 'statusWaiting'],
+    [STATE.BITING]: ['btnHook', 'statusBiting'],
+    [STATE.REELING]: ['btnReeling', 'statusReeling']
+};
+
 function applyLanguage(lang) {
     currentLang = lang;
     const t = TRANSLATIONS[lang];
-
-    // Update Language Toggle Button UI
-    const code = langToggle.querySelector('.lang-code');
-    if (code) {
-        code.textContent = lang.toUpperCase();
-    }
 
     // Intro Overlay Elements
     const introCard = document.querySelector('.intro-card');
@@ -562,19 +535,16 @@ function applyLanguage(lang) {
         const ps = introCard.querySelectorAll('p');
         if (h1) h1.textContent = t.introTitle;
         if (ps[0]) ps[0].textContent = t.introText;
-        if (ps[1]) ps[1].textContent = t.audioNotice;
     }
     if (btnStartAudio) btnStartAudio.textContent = t.btnSound;
     if (btnStartSilent) btnStartSilent.textContent = t.btnSilent;
 
     // Action Button & Status
-    if (currentState === STATE.IDLE) {
-        btnAction.textContent = t.btnCast;
-        gameStatus.textContent = t.statusIdle;
-    } else if (currentState === STATE.BITING) {
-        btnAction.textContent = t.btnHook;
-        gameStatus.textContent = t.statusBiting;
-    }
+    itemTitle.textContent = t.itemTitle;
+    btnRecast.textContent = t.btnRecast;
+    const [buttonKey, statusKey] = STATE_TEXT[currentState] || ['btnCast', 'statusIdle'];
+    btnAction.textContent = t[buttonKey];
+    gameStatus.textContent = t[statusKey];
 
     // Hints & Buttons
     const actionHints = document.querySelectorAll('.action-hint');
@@ -642,22 +612,17 @@ function applyLanguage(lang) {
 }
 
 function initAudio(withAudio) {
-    if (!withAudio) {
-        isMuted = true;
-        audioToggle.querySelector('.icon-sound-on').classList.add('hidden');
-        audioToggle.querySelector('.icon-sound-off').classList.remove('hidden');
-    } else {
-        audioController.resume();
-    }
+    audioController.setMute(!withAudio);
+    audioToggle.classList.toggle('is-muted', isMuted);
+    if (withAudio) audioController.resume();
 }
 
 function startGame() {
     currentState = STATE.IDLE;
-    introOverlay.classList.remove('active');
+    introOverlay.classList.add('closed');
     setTimeout(() => introOverlay.remove(), 500);
 
     // Show audio controls & bottom UI
-    document.getElementById('audio-divider').classList.remove('hidden');
     audioToggle.classList.remove('hidden');
     uiPanel.classList.remove('hidden');
 }
@@ -789,26 +754,25 @@ function handleActionClick() {
 function castLine() {
     currentState = STATE.CASTING;
     castStartTime = Date.now();
-    castCount++;
     
-    // Reset Action Button State
-    btnAction.disabled = false;
-    btnAction.textContent = TRANSLATIONS[currentLang].btnCast;
+    btnAction.disabled = true;
+    btnAction.textContent = TRANSLATIONS[currentLang].btnWait;
     
-    bobberTarget.x = 680 + Math.random() * 200;
+    bobberTarget.x = castRange[0] + Math.random() * (castRange[1] - castRange[0]);
     bobberTarget.y = 560;
 
     bobber.classList.remove('hidden');
-    
+
     audioController.resume();
-    audioController.playSplash();
-    
+    audioController.playReelClick();
+
     updateUI(TRANSLATIONS[currentLang].statusCasting, false);
 }
 
 // 2. Bobber hits the water
 function onCastLand() {
     currentState = STATE.WAITING;
+    audioController.playSplash();
     createSplash(bobberPos.x, bobberPos.y, true);
     animateRipples(true);
 
@@ -827,10 +791,9 @@ function triggerBite() {
         audioController.playSplash();
     }, 1200);
 
+    btnAction.disabled = false;
     btnAction.textContent = TRANSLATIONS[currentLang].btnHook;
-    btnAction.classList.add('btn-pulse');
-    btnAction.style.background = '#e63946';
-    btnAction.style.color = '#fff';
+    btnAction.classList.add('alert');
     
     updateUI(TRANSLATIONS[currentLang].statusBiting, true);
 
@@ -853,9 +816,7 @@ function reelIn() {
 
     btnAction.textContent = TRANSLATIONS[currentLang].btnReeling;
     btnAction.disabled = true;
-    btnAction.classList.remove('btn-pulse');
-    btnAction.style.background = '';
-    btnAction.style.color = '';
+    btnAction.classList.remove('alert');
 
     updateUI(TRANSLATIONS[currentLang].statusReeling, false);
 }
@@ -868,9 +829,7 @@ function fishEscaped() {
     animateRipples(false);
 
     btnAction.textContent = TRANSLATIONS[currentLang].btnCast;
-    btnAction.classList.remove('btn-pulse');
-    btnAction.style.background = '';
-    btnAction.style.color = '';
+    btnAction.classList.remove('alert');
 
     updateUI(TRANSLATIONS[currentLang].statusEscaped, true);
 }
@@ -878,15 +837,16 @@ function fishEscaped() {
 // 6. Reel completed: Determine Catch (Funny item or CV Bottle!)
 function onReelFinish() {
     clearInterval(reelInterval);
+    catchCount++;
     bobber.classList.add('hidden');
     animateRipples(false);
     uiPanel.classList.add('hidden');
 
     createSplash(bobberPos.x, bobberPos.y, true);
 
-    // Give items on cast 1 and 2, give CV on cast 3.
-    if (castCount % 3 !== 0) {
-        const itemIndex = (castCount - 1) % CATCH_ITEMS.length;
+    // Dwa pierwsze połowy to żarty, w trzecim jest butelka z CV.
+    if (catchCount % 3 !== 0) {
+        const itemIndex = (catchCount - 1) % CATCH_ITEMS.length;
         const item = CATCH_ITEMS[itemIndex];
         showItemOverlay(item);
     } else {
@@ -897,7 +857,6 @@ function onReelFinish() {
 function showItemOverlay(item) {
     currentState = STATE.ITEM;
     itemIcon.textContent = item.icon;
-    itemTitle.textContent = currentLang === 'en' ? 'Oops! Try again...' : 'Pudło! To nie CV...';
 
     if (item.sound === 'quack') {
         audioController.playQuack();
@@ -925,6 +884,8 @@ function showBottleOverlay() {
 /* ========================================================================= */
 
 function handleBottleClick() {
+    if (currentState !== STATE.CAUGHT) return;
+    currentState = STATE.SCROLL;
     audioController.playPop();
     
     const cork = document.getElementById('cork');
@@ -951,6 +912,8 @@ function handleBottleClick() {
 }
 
 function handleScrollClick() {
+    if (currentState !== STATE.SCROLL) return;
+    currentState = STATE.CV;
     audioController.playPaperUnroll();
 
     scrollOverlay.classList.add('hidden');
@@ -959,11 +922,13 @@ function handleScrollClick() {
 
     setTimeout(() => {
         scrollUnrolledContainer.classList.add('unrolled');
-        setTimeout(animateSkills, 1000);
+        setTimeout(() => setSkillLevels(currentState === STATE.CV), 700);
     }, 100);
 }
 
 function closeCvScroll() {
+    if (currentState !== STATE.CV) return;
+    currentState = STATE.INTRO;
     audioController.playPaperUnroll();
     
     scrollUnrolledContainer.classList.add('rolling');
@@ -972,8 +937,7 @@ function closeCvScroll() {
         scrollUnrolledContainer.classList.remove('unrolled');
     }, 80);
 
-    const skillFills = document.querySelectorAll('.skill-bar-fill');
-    skillFills.forEach(fill => fill.style.width = '0');
+    setSkillLevels(false);
 
     setTimeout(() => {
         cvOverlay.classList.add('hidden');
@@ -988,17 +952,9 @@ function closeCvScroll() {
     }, 1200);
 }
 
-function animateSkills() {
-    const skillFills = document.querySelectorAll('.skill-bar-fill');
-    skillFills.forEach(fill => {
-        const targetWidth = fill.style.width || fill.dataset.targetWidth;
-        if (targetWidth) {
-            fill.dataset.targetWidth = targetWidth;
-        }
-        fill.style.width = '0%';
-        setTimeout(() => {
-            fill.style.width = targetWidth;
-        }, 100);
+function setSkillLevels(filled) {
+    document.querySelectorAll('.skill-bar-fill').forEach(fill => {
+        fill.style.width = filled ? `${fill.dataset.level}%` : '0';
     });
 }
 
@@ -1010,19 +966,13 @@ function updateUI(text, isAlert = false) {
     gameStatus.textContent = text;
     const dot = document.querySelector('.status-dot');
     
-    if (isAlert) {
-        dot.style.backgroundColor = '#e63946';
-        dot.style.boxShadow = '0 0 10px #e63946';
-    } else {
-        dot.style.backgroundColor = 'var(--primary)';
-        dot.style.boxShadow = '0 0 10px var(--primary)';
-    }
+    dot.classList.toggle('alert', isAlert);
 }
 
 function animateRipples(active) {
     if (active) {
-        ripples[0].style.animation = 'rippleWave 3s linear infinite';
-        ripples[1].style.animation = 'rippleWave 3s linear infinite 1.5s';
+        ripples[0].style.animation = 'bobberRipple 3s linear infinite';
+        ripples[1].style.animation = 'bobberRipple 3s linear infinite 1.5s';
         ripples[0].setAttribute('opacity', '1');
         ripples[1].setAttribute('opacity', '1');
     } else {
@@ -1039,11 +989,10 @@ function createSplash(x, y, isBig = false) {
     
     const ripple = document.createElement('div');
     ripple.className = 'ripple-circle ripple-animate';
-    const leftPercent = (x / 1200) * 100;
-    const topPercent = (y / 800) * 100;
-    
-    ripple.style.left = `${leftPercent}%`;
-    ripple.style.top = `${topPercent}%`;
+    // Scena jest przycinana do okna, więc pozycję liczymy z jej rzeczywistego położenia.
+    const point = new DOMPoint(x, y).matrixTransform(gameScene.getScreenCTM());
+    ripple.style.left = `${point.x}px`;
+    ripple.style.top = `${point.y}px`;
     ripple.style.width = `${isBig ? 120 : 60}px`;
     ripple.style.height = `${isBig ? 40 : 20}px`;
     

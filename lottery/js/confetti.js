@@ -24,7 +24,7 @@ class ConfettiEngine {
     if (!this.canvas || !this.ctx) return;
 
     this.resize();
-    const colors = ['#6366f1', '#ec4899', '#06b6d4', '#f59e0b', '#10b981', '#ff4757', '#ffffff'];
+    const colors = ['#c8452f', '#e2a93b', '#3d7d4f', '#2f6aa3', '#d97a35', '#4d9c97'];
     const particleCount = 140;
 
     for (let i = 0; i < particleCount; i++) {

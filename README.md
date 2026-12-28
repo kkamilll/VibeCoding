@@ -1,40 +1,41 @@
-# VibeCoding
+# vibeCoding
 
-Four small web applications in one place: games, lotteries, an interactive CV and a date invitation. They work offline and have no dependencies.
+Cztery małe aplikacje w jednym miejscu: gry, losowania, interaktywne CV i zaproszenie na randkę. Działają bez internetu.
 
-## Features
+## Funkcje
 
-- **GameHub (`/games/`):** Tic-Tac-Toe, Pong, Connect 4, Snake, Battleship, Checkers, Air Hockey and Memo, for two players or against the computer, with profiles and achievements
-- **Lottery Hub (`/lottery/`):** Wheel of Fortune, Spin the Bottle, Lottery Machine and Coin Flip, with templates, history, JSON import and export
-- **Catch My CV (`/fishing_cv/`):** a portfolio in the form of a fishing game
-- **Date Invite (`/date_invitation/`):** an invitation with date selection, confetti and a plan to copy
-- **Languages:** Polish and English in every application
+- **GameHub:** kółko i krzyżyk, Pong, Connect 4, Snake, statki, warcaby, Air Hockey i Memo, we dwoje lub z komputerem na trzech poziomach, z profilami i trofeami
+- **Lottery Hub:** koło fortuny, butelka, maszyna losująca i rzut monetą, z szablonami, historią, importem i eksportem listy
+- **Catch My CV:** portfolio w formie gry w łowienie ryb, z zapisem do PDF
+- **Date Invite:** zaproszenie z wyborem miejsca, dnia i godziny, plan do skopiowania lub wysłania SMS-em
+- **Wygoda:** wersja polska i angielska, obsługa telefonu
 
-## Getting started
+## Uruchomienie
 
-Requires Node.js. There is nothing to install.
+Wymaga Node.js 18 lub nowszego. Niczego więcej nie trzeba instalować.
 
 ```bash
-npm start    # http://127.0.0.1:3000 or the next free port
+npm start    # http://127.0.0.1:3000 lub następny wolny port
 ```
 
-## Security
+## Bezpieczeństwo
 
-Every page has a Content Security Policy that blocks network connections. The local server listens only on `127.0.0.1`, serves only allowed folders and is protected against path traversal.
+Nagłówki CSP blokują połączenia sieciowe i skrypty inline. Serwer działa tylko na tym komputerze, udostępnia wyłącznie foldery aplikacji i jest chroniony przed path traversal. Wyniki i ustawienia zostają w przeglądarce.
 
-## Architecture
+## Budowa
 
-HTML, CSS, JavaScript and the built-in Node.js `http` module.
+HTML, CSS i JavaScript bez zewnętrznych bibliotek, serwer w Node.js.
 
 ```
-index.html         main menu
+index.html         strona główna
 games/             GameHub
 lottery/           Lottery Hub
 fishing_cv/        Catch My CV
 date_invitation/   Date Invite
-scripts/dev.js     local server
+shared/            wspólny motyw, zmiana języka, podglądy
+scripts/dev.js     serwer lokalny
 ```
 
-## Author and license
+## Autor i licencja
 
-[Kamil](https://github.com/kkamilll). Released under the [MIT](LICENSE) license.
+[Kamil](https://github.com/kkamilll). Licencja [MIT](LICENSE).

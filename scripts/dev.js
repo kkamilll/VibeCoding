@@ -31,28 +31,19 @@ const MIME_TYPES = {
 // Whitelisted top-level directories and files that may be served locally
 const ALLOWED_TOP_ENTRIES = new Set([
   'index.html',
+  'style.css',
+  'shared',
   'games',
   'lottery',
   'fishing_cv',
   'date_invitation'
 ]);
 
-// Internal filenames that must never be served even inside allowed directories
-const BLOCKED_BASENAMES = new Set([
-  'package.json',
-  'package-lock.json',
-  'netlify.toml',
-  'vite.config.js',
-  'README.md',
-  'LICENSE',
-  '_redirects'
-]);
-
 const SECURITY_HEADERS = {
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; media-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'",
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
   'X-Content-Type-Options': 'nosniff',
-  'X-Frame-Options': 'SAMEORIGIN',
+  'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'no-referrer',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
   'Cross-Origin-Opener-Policy': 'same-origin',
@@ -68,7 +59,7 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-function sendError(res, statusCode, title, detail) {
+function sendError(res, statusCode, title) {
   res.writeHead(statusCode, {
     ...SECURITY_HEADERS,
     'Content-Type': 'text/html; charset=UTF-8',
@@ -78,20 +69,16 @@ function sendError(res, statusCode, title, detail) {
 <html lang="pl">
 <head>
   <meta charset="UTF-8">
-  <title>${statusCode} - ${escapeHtml(title)} | VibeCoding</title>
-  <style>
-    body { font-family: system-ui, -apple-system, sans-serif; background: #090a16; color: #f8fafc; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; text-align: center; padding: 20px; }
-    h1 { font-size: 2.5rem; color: #a78bfa; margin-bottom: 0.75rem; }
-    code { background: rgba(255,255,255,0.08); padding: 2px 8px; border-radius: 6px; }
-    a { color: #38bdf8; text-decoration: none; font-weight: 700; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${statusCode} | vibeCoding</title>
+  <link rel="stylesheet" href="/shared/theme.css">
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <div>
-    <h1>${statusCode} - ${escapeHtml(title)}</h1>
-    <p>${detail}</p>
-    <p><a href="/">← Wróć do VibeCoding Hub</a></p>
-  </div>
+  <main class="hub">
+    <h1>${statusCode} – ${escapeHtml(title)}</h1>
+    <a class="btn secondary" href="/">← vibeCoding</a>
+  </main>
 </body>
 </html>`);
 }
@@ -109,9 +96,6 @@ function isAllowedPath(resolvedPath) {
   }
 
   if (!ALLOWED_TOP_ENTRIES.has(segments[0])) return false;
-
-  const baseName = segments[segments.length - 1];
-  if (BLOCKED_BASENAMES.has(baseName)) return false;
 
   return true;
 }
@@ -131,11 +115,12 @@ const server = http.createServer((req, res) => {
     const rawUrl = (req.url || '/').split('?')[0];
     reqPath = decodeURIComponent(rawUrl);
   } catch {
-    return sendError(res, 400, 'Bad Request', 'Malformed URL encoding.');
+    return sendError(res, 400, 'Bad Request');
   }
 
-  if (reqPath.includes('\0')) {
-    return sendError(res, 400, 'Bad Request', 'Invalid path.');
+  // Dwukropek: alternatywne strumienie plików NTFS (plik::$DATA)
+  if (reqPath.includes('\0') || reqPath.includes(':')) {
+    return sendError(res, 400, 'Bad Request');
   }
 
   if (reqPath === '/') reqPath = '/index.html';
@@ -144,32 +129,27 @@ const server = http.createServer((req, res) => {
   const candidatePath = path.resolve(ROOT_DIR, '.' + normalized);
 
   if (!isAllowedPath(candidatePath)) {
-    return sendError(res, 403, 'Forbidden', 'Access to this path is not allowed.');
+    return sendError(res, 403, 'Forbidden');
   }
 
   let filePath = candidatePath;
   if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
-    if (!reqPath.endsWith('/')) {
+    if (!normalized.endsWith('/')) {
       res.writeHead(301, {
         ...SECURITY_HEADERS,
-        Location: encodeURI(reqPath + '/')
+        Location: encodeURI(normalized + '/')
       });
       return res.end();
     }
     filePath = path.join(filePath, 'index.html');
     if (!isAllowedPath(filePath)) {
-      return sendError(res, 403, 'Forbidden', 'Access to this path is not allowed.');
+      return sendError(res, 403, 'Forbidden');
     }
   }
 
   fs.stat(filePath, (err, stats) => {
     if (err || !stats.isFile()) {
-      return sendError(
-        res,
-        404,
-        'Page Not Found',
-        `Requested URL <code>${escapeHtml(reqPath)}</code> was not found.`
-      );
+      return sendError(res, 404, 'Not Found');
     }
 
     const ext = path.extname(filePath).toLowerCase();
@@ -188,7 +168,7 @@ const server = http.createServer((req, res) => {
     const stream = fs.createReadStream(filePath);
     stream.on('error', () => {
       if (!res.headersSent) {
-        sendError(res, 500, 'Internal Server Error', 'Unable to read file.');
+        sendError(res, 500, 'Internal Server Error');
       } else {
         res.destroy();
       }
@@ -197,42 +177,29 @@ const server = http.createServer((req, res) => {
   });
 });
 
-function startServer(port, attempt = 0) {
-  server.once('error', (err) => {
-    if (err.code === 'EADDRINUSE' && attempt < MAX_PORT_TRIES) {
-      console.log(`⚠️  Port ${port} is busy, trying ${port + 1}...`);
-      startServer(port + 1, attempt + 1);
-    } else {
-      console.error('❌ Failed to start server:', err.message);
-      process.exit(1);
-    }
-  });
+let port = BASE_PORT;
 
-  server.listen(port, HOST, () => {
-    const url = `http://${HOST}:${port}`;
-    console.log(`
-==================================================
-🚀 VibeCoding Local Dev Server (127.0.0.1 only)
---------------------------------------------------
-🌐 Local URL:   ${url}
-🎮 GameHub:     ${url}/games/
-🎡 Lottery Hub: ${url}/lottery/
-🎣 Catch My CV: ${url}/fishing_cv/
-💖 Date Invite: ${url}/date_invitation/
-==================================================
-Press Ctrl+C to stop the server.
-    `);
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE' && port < BASE_PORT + MAX_PORT_TRIES) {
+    console.log(`Port ${port} jest zajęty, próbuję ${port + 1}...`);
+    port += 1;
+    server.listen(port, HOST);
+    return;
+  }
+  console.error('Nie udało się uruchomić serwera:', err.message);
+  process.exit(1);
+});
 
-    if (process.env.NO_OPEN !== '1') {
-      if (process.platform === 'win32') {
-        execFile('cmd.exe', ['/c', 'start', '', url], () => {});
-      } else if (process.platform === 'darwin') {
-        execFile('open', [url], () => {});
-      } else {
-        execFile('xdg-open', [url], () => {});
-      }
-    }
-  });
-}
+server.on('listening', () => {
+  const url = `http://${HOST}:${port}`;
+  console.log(`vibeCoding działa: ${url}\nCtrl+C kończy pracę.`);
 
-startServer(BASE_PORT);
+  if (process.env.NO_OPEN === '1') return;
+  const [cmd, args] =
+    process.platform === 'win32' ? ['cmd.exe', ['/c', 'start', '', url]]
+    : process.platform === 'darwin' ? ['open', [url]]
+    : ['xdg-open', [url]];
+  execFile(cmd, args, () => {});
+});
+
+server.listen(port, HOST);

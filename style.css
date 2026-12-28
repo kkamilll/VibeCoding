@@ -1,0 +1,16 @@
+.hub { max-width: 960px; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+.hub-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; padding-bottom: 0.9rem; border-bottom: 1px solid var(--border-hover); }
+.hub h1 { font-size: 1.9rem; line-height: 1.2; }
+
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+.tile { display: block; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; color: var(--text); text-decoration: none; }
+.tile:hover { border-color: var(--border-hover); }
+.tile:hover .tile-title { text-decoration: underline; }
+.tile img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; border-bottom: 1px solid var(--border); }
+.tile-title { display: block; padding: 0.8rem 1rem 0; font-size: 1.15rem; font-weight: 700; }
+.tile-meta { display: block; padding: 0.1rem 1rem 0.95rem; color: var(--text-muted); font-size: 0.92rem; }
+
+@media (max-width: 600px) {
+  .hub { padding: 1rem 0.9rem 2rem; }
+  .tiles { grid-template-columns: 1fr; gap: 1rem; }
+}

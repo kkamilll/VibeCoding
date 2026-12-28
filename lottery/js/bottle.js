@@ -53,17 +53,19 @@ class BottleEngine {
 
     if (!this.items || this.items.length === 0) {
       ctx.save();
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = 'bold 22px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = '#5b656b';
+      ctx.font = 'bold 22px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('Dodaj elementy, aby zakręcić butelką!', centerX, centerY);
+      ctx.fillText(window.i18n.t('emptyCanvas'), centerX, centerY);
       ctx.restore();
       return;
     }
 
     const count = this.items.length;
     const sectorAngle = (2 * Math.PI) / count;
+
+    const badgeRadius = Math.max(5, Math.min(46, sectorAngle * outerRadius * 0.45));
 
     // 1. Rysowanie graczy / opcji w okręgu
     for (let i = 0; i < count; i++) {
@@ -76,27 +78,29 @@ class BottleEngine {
 
       // Karta opcji / Kółko z tekstem
       ctx.beginPath();
-      ctx.arc(0, 0, 36, 0, Math.PI * 2);
-      ctx.fillStyle = '#1e293b';
+      ctx.arc(0, 0, badgeRadius, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
       ctx.fill();
       ctx.lineWidth = 3;
-      ctx.strokeStyle = '#6366f1';
+      ctx.strokeStyle = '#2c7350';
       ctx.stroke();
 
       // Tekst opcji
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 13px "Outfit", sans-serif';
+      ctx.fillStyle = '#23292d';
+      ctx.font = '600 14px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      let text = this.items[i].text || `Opcja ${i + 1}`;
-      if (text.length > 8) text = text.substring(0, 7) + '..';
-      ctx.fillText(text, 0, 0);
+      if (badgeRadius >= 18) {
+        const chars = Array.from(this.items[i].text);
+        const text = chars.length > 9 ? chars.slice(0, 8).join('') + '…' : this.items[i].text;
+        ctx.fillText(text, 0, 0, badgeRadius * 2 - 8);
+      }
 
       ctx.restore();
     }
 
-    // 2. Rysowanie Centralnej Butelki 3D
+    // 2. Rysowanie butelki
     ctx.save();
     ctx.translate(centerX, centerY);
     ctx.rotate(this.currentAngle);
@@ -105,18 +109,12 @@ class BottleEngine {
     ctx.save();
     ctx.beginPath();
     ctx.ellipse(0, 5, 30, 90, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
     ctx.filter = 'blur(6px)';
     ctx.fill();
     ctx.restore();
 
-    // Główny korpus butelki (szkło szmaragdowo-zielone)
-    const bottleGrad = ctx.createLinearGradient(-25, 0, 25, 0);
-    bottleGrad.addColorStop(0, '#064e3b');
-    bottleGrad.addColorStop(0.3, '#10b981');
-    bottleGrad.addColorStop(0.7, '#047857');
-    bottleGrad.addColorStop(1, '#022c22');
-
+    // Główny korpus butelki
     // Dolna podstawa butelki (dno skierowane w dół: +y)
     ctx.beginPath();
     ctx.moveTo(-22, 60);
@@ -131,23 +129,23 @@ class BottleEngine {
     ctx.quadraticCurveTo(-24, 0, -22, 60);
     ctx.closePath();
 
-    ctx.fillStyle = bottleGrad;
+    ctx.fillStyle = '#3f7d4e';
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = '#a7f3d0';
+    ctx.strokeStyle = '#255233';
     ctx.stroke();
 
     // Zakrętka na czubku (szyjka)
-    ctx.fillStyle = '#f59e0b';
+    ctx.fillStyle = '#c9a24a';
     ctx.fillRect(-9, -96, 18, 8);
-    ctx.strokeStyle = '#fbbf24';
+    ctx.strokeStyle = '#8a6a22';
     ctx.strokeRect(-9, -96, 18, 8);
 
     // Etykieta na Butelce
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#f3ead2';
     ctx.fillRect(-16, 20, 32, 35);
-    ctx.fillStyle = '#1e1b4b';
-    ctx.font = 'extrabold 10px "Outfit", sans-serif';
+    ctx.fillStyle = '#5a3b1e';
+    ctx.font = '800 10px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('SPIN', 0, 37);
@@ -157,7 +155,7 @@ class BottleEngine {
     ctx.moveTo(-15, 50);
     ctx.lineTo(-6, -75);
     ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
     ctx.stroke();
 
     ctx.restore();
