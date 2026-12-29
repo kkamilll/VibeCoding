@@ -22,6 +22,10 @@ Wymaga Node.js 18 lub nowszego. Niczego więcej nie trzeba instalować.
 npm start    # http://127.0.0.1:3000 lub następny wolny port
 ```
 
+## Hosting
+
+Same pliki statyczne: działa na GitHub Pages i na każdym innym hostingu plików. Baza i serwer nie są potrzebne.
+
 ## Bezpieczeństwo
 
 Nagłówki CSP blokują połączenia sieciowe i skrypty inline. Serwer działa tylko na tym komputerze, udostępnia wyłącznie foldery aplikacji i jest chroniony przed path traversal. Wyniki i ustawienia zostają w przeglądarce.
