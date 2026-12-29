@@ -76,7 +76,7 @@ function sendError(res, statusCode, title) {
 </head>
 <body>
   <main class="hub">
-    <h1>${statusCode} – ${escapeHtml(title)}</h1>
+    <h1>${statusCode} - ${escapeHtml(title)}</h1>
     <a class="btn secondary" href="/">← mini-apps</a>
   </main>
 </body>
